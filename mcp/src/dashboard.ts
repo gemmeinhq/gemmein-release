@@ -1,7 +1,7 @@
 // The `guide` tool's text: the packaged guide plus the dashboard section,
 // read live.
 //
-// The packaged guide (@gemmein/sdk's llms.txt) is the contract — what code
+// The packaged guide (the guide's llms.txt, bundled in src/guide/) is the contract — what code
 // calls — and it changes only with an SDK release. The dashboard how-to
 // (connecting Stripe, the console rooms, health checks) changes whenever the
 // dashboard does, so it is not in the package: it is served at ONE fixed
@@ -14,8 +14,8 @@
 // at import; the network is touched only when guideText() is called.
 
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export const DASHBOARD_URL = "https://docs.gemmein.com/llms-dashboard.txt";
 export const DASHBOARD_HEADING = "## The dashboard";
@@ -28,17 +28,17 @@ const CACHE_MS = 10 * 60_000;
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
-const require = createRequire(import.meta.url);
-
-export function sdkFile(name: "llms.txt" | "REFERENCE.md" | "reaffirm.mjs"): string {
-  try {
-    return readFileSync(require.resolve(`@gemmein/sdk/${name}`), "utf8");
-  } catch {
-    // sdk 0.1.0 shipped the files in its tarball but without subpath
-    // exports, so Node refuses the pretty specifier. Resolve the entry
-    // point (dist/index.js) and read from the package root instead.
-    return readFileSync(join(dirname(require.resolve("@gemmein/sdk")), "..", name), "utf8");
-  }
+// THE GUIDE, BUNDLED (T3M4R-5): this package carries its own copy of the
+// guide's files in src/guide/ (generated from the SDK's guide sources,
+// byte for byte, and shipped with the package),
+// so it depends on nothing published: an @gemmein/sdk on npm that lacks a
+// file can never break `guide {topic}`. From dist/ and from src/ alike the
+// copy is ../src/guide (src/ is beside dist/ in the package).
+const GUIDE_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "guide");
+export type GuideFile = "llms.txt" | "llms-full.txt" | "REFERENCE.md" | "reaffirm.mjs";
+/** One of the guide's files, from this package's own bundled copy. */
+export function packagedFile(name: GuideFile): string {
+  return readFileSync(join(GUIDE_DIR, /\.m?js$/.test(name) ? `${name}.txt` : name), "utf8");
 }
 
 // Successful reads only, per fetch implementation (the real one in the
@@ -124,9 +124,9 @@ export async function fetchDashboard(
 export async function guideText(
   fetchImpl: FetchLike = globalThis.fetch,
   timeoutMs: number = DASHBOARD_TIMEOUT_MS,
-  /** How the packaged guide is read — the installed @gemmein/sdk by default;
+  /** How the packaged guide is read — this package's bundled copy by default;
    *  the hosted server hands in its own reader (it carries the SDK's source). */
-  docs: (name: "llms.txt") => string = sdkFile,
+  docs: (name: "llms.txt") => string = packagedFile,
 ): Promise<string> {
   const guide = docs("llms.txt").trimEnd();
   const section = await fetchDashboard(fetchImpl, timeoutMs);
