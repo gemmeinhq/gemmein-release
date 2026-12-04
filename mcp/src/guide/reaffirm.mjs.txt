@@ -1,0 +1,189 @@
+// reaffirm.mjs — prove your app's boundaries against LIVE Gemmein, in CI.
+//
+// Ships inside @gemmein/sdk. Copy it next to your app, name your collections
+// in the CONFIG block, and run it on every deploy:
+//
+//   PUBLIC_KEY=pk_test_... SECRET_KEY=sk_dev_... node reaffirm.mjs
+//
+// Exits 0 all-proven · 1 boundary drift · 2 could-not-complete (config or
+// connectivity — NOT a boundary verdict). Gemmein enforces the rules
+// server-side — you reaffirm BECAUSE the server enforces, never because
+// these checks are the enforcement. Tier A (anonymous) runs against any
+// environment, live included. Tier B (cross-user isolation) mints sessions
+// via testSession, which works ONLY in a development environment with a key
+// holding the test-sessions power (`npx gemmein change create server_key --name reaffirm
+// --access all --capability test-sessions`, or a full Development key; sk_live is
+// refused, by design) — dev and live enforce the same rules, so what is
+// proven in dev holds in live.
+//
+// Every probe past the first is optional: name a collection to prove its
+// surface, leave it "" and the probe is skipped WITH ITS REASON PRINTED —
+// your CI log always says what was proven and what was not.
+//
+// Probes write only to the collections you name, using YOUR field names
+// (dev shapes learn from writes — the probes must speak your app's shape).
+// Probe uploads stay in dev storage (files have no delete API yet): two
+// tiny PNGs per configured run, a known cost.
+
+import { gemmein, gemmeinServer } from "@gemmein/sdk";
+
+// ── CONFIG — edit for your app ──────────────────────────────────────────────
+const PRIVATE_COLLECTION   = "notes";  // a collection with the `private` rule (required)
+const PUBLIC_COLLECTION    = "";       // a `community`/`public_read` collection, e.g. "board" ("" to skip)
+const DIRECT_COLLECTION    = "";       // a `direct` collection — proves recipient scoping + handed files
+const COMMUNITY_COLLECTION = "";       // a `community` collection — proves plain-text + drafts
+const GATED_COLLECTION     = "";       // a collection unlocked by a paid plan — proves entitlements
+const PROBE_FIELD = "probe";           // a field YOUR private collection's shape allows
+const TEXT_FIELD  = "text";            // the text field YOUR direct/community shapes use
+const TEST_USERS = ["reaffirm-a@test.dev", "reaffirm-b@test.dev", "reaffirm-c@test.dev"];
+// ────────────────────────────────────────────────────────────────────────────
+
+const API = process.env.GEMMEIN_API_URL;               // omit for production api
+const PK  = process.env.PUBLIC_KEY;
+const SK  = process.env.SECRET_KEY;                    // sk_dev with test-sessions — Tier B skipped without it
+if (!PK) { console.error("PUBLIC_KEY missing"); process.exit(2); }
+
+const opts = API ? { apiUrl: API } : {};
+const g = gemmein(PK, opts);
+let fail = 0;
+
+const refuse = async (label, code, fn) => {            // the call MUST throw `code`
+  try { await fn(); console.error("✗", label, "— expected", code, "but it succeeded"); fail++; return null; }
+  catch (e) {
+    if (e.code === code) { console.log("✓", label); return e; }
+    console.error("✗", label, "— expected", code, "got", e.code ?? "(no code)", "—", e.message); fail++; return e;
+  }
+};
+const check = (label, cond, got) => cond ? console.log("✓", label)
+  : (console.error("✗", label, got !== undefined ? `— got ${JSON.stringify(got)}` : ""), fail++);
+const skip = (what, why) => console.log(`· ${what} skipped — ${why}`);
+const asUser = (token) => gemmein(PK, { ...opts, tokenStore: {
+  get: async () => token, set: async () => {}, clear: async () => {} } });
+// A tiny real PNG head: enough for the server's content check, no meaning.
+const PNG = new Blob([Uint8Array.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,
+  0,0,0,0x0d,0x49,0x48,0x44,0x52, ...new Array(64).fill(0)])], { type: "image/png" });
+// A well-formed reference no upload ever returned — the write must refuse it.
+const GHOST_REF = "file:99999999-9999-4999-8999-999999999999";
+
+try {
+  // ── TIER A — functional + anonymous. No login; read/refusal only. ─────────
+  // A format-invalid name (uppercase, spaces) throws right here. A
+  // wrong-but-well-formed name surfaces below as `unknown_collection` —
+  // that is a CONFIG fix, not a boundary failure.
+  g.collection(PRIVATE_COLLECTION);
+  await refuse("anon can't read the private collection", "denied",
+    () => g.collection(PRIVATE_COLLECTION).list());
+  await refuse("anon can't write the private collection", "denied",
+    () => g.collection(PRIVATE_COLLECTION).create({ [PROBE_FIELD]: "x" }));
+  if (PUBLIC_COLLECTION) {
+    const open = await g.collection(PUBLIC_COLLECTION).list({ limit: 100 });
+    const shown = open.hasMore ? `${open.records.length}+` : `${open.records.length}`;
+    console.log(`ℹ "${PUBLIC_COLLECTION}" is public by rule — ${shown} records visible to ANYONE. Never put secrets in it.`);
+  } else skip("public-collection reminder", "set PUBLIC_COLLECTION");
+
+  // ── TIER B — cross-user isolation. Dev environments only. ─────────────────
+  if (SK && !SK.startsWith("sk_live")) {
+    const srv = gemmeinServer(SK, opts);
+    const [a, b] = await Promise.all(TEST_USERS.slice(0, 2).map((e) => srv.testSession(e)));
+    const A = asUser(a.token), B = asUser(b.token);
+
+    // The original core: private means private.
+    const note = await A.collection(PRIVATE_COLLECTION).create({ [PROBE_FIELD]: "a-secret" });
+    await refuse("B can't read A's private record", "not_found",
+      () => B.collection(PRIVATE_COLLECTION).get(note.id));
+    const bSees = await B.collection(PRIVATE_COLLECTION).list();
+    check("B's private list contains none of A's records",
+      !bSees.records.some((r) => r.id === note.id));
+
+    const who = await A.auth.currentUser();            // the shape your UI reads
+    check("currentUser() exposes userId (not id)", !!who.userId, who);
+    check("record fields live under .data", note.data?.[PROBE_FIELD] === "a-secret", note.data);
+
+    // Live data: bootstrap `since` from a plain list's watermark (that is
+    // the real pattern — never an ancient timestamp, which pages through
+    // history) and prove junk is refused.
+    const seed = await A.collection(PRIVATE_COLLECTION).list({ limit: 1 });
+    check("a plain list carries the watermark to start from", typeof seed.watermark === "string", seed.watermark);
+    await refuse("a malformed `since` is refused", "invalid_since",
+      () => A.collection(PRIVATE_COLLECTION).list({ since: "not-a-timestamp" }));
+    const delta = await A.collection(PRIVATE_COLLECTION).list({ since: seed.watermark });
+    check("a delta read returns the next watermark", typeof delta.watermark === "string", delta.watermark);
+
+    // The file law: a made-up reference never lands in a record.
+    try {
+      const polluted = await A.collection(PRIVATE_COLLECTION).create({ [PROBE_FIELD]: GHOST_REF });
+      console.error("✗ a made-up file ref is refused on write — it SUCCEEDED"); fail++;
+      await A.collection(PRIVATE_COLLECTION).delete(polluted.id);       // never leave the ghost behind
+    } catch (e) {
+      e.code === "unknown_file" ? console.log("✓ a made-up file ref is refused on write")
+        : (console.error("✗ a made-up file ref is refused on write — expected unknown_file got", e.code ?? "(no code)", "—", e.message), fail++);
+    }
+
+    // Sealed delivery: your file is not their file.
+    try {
+      const up = await A.collection(PRIVATE_COLLECTION).upload(PNG, { name: "probe.png" });
+      const mine = await A.files.link(up.ref);
+      check("the uploader can link their own file", typeof mine.url === "string");
+      await refuse("B can't link A's file", "not_found", () => B.files.link(up.ref));
+    } catch (e) {
+      if (e.code === "unsupported_file_type") skip("file-delivery probes", `"${PRIVATE_COLLECTION}" doesn't accept PNG uploads — point the probes at a collection that takes images`);
+      else throw e;
+    }
+
+    await A.collection(PRIVATE_COLLECTION).delete(note.id);             // leave dev tidy
+
+    // direct: the recipient reads it; nobody else does. And a file handed
+    // to one person opens for that person only.
+    if (DIRECT_COLLECTION) {
+      const [cSess] = await Promise.all([srv.testSession(TEST_USERS[2])]);
+      const C = asUser(cSess.token);
+      const msg = await A.collection(DIRECT_COLLECTION).create({ [TEXT_FIELD]: "for b" }, { for: b.user.id });
+      const bBox = await B.collection(DIRECT_COLLECTION).list({ limit: 100 });
+      check("the recipient sees the direct record", bBox.records.some((r) => r.id === msg.id));
+      await refuse("a third user can't read it", "not_found",
+        () => C.collection(DIRECT_COLLECTION).get(msg.id));
+      try {
+        const handed = await A.collection(DIRECT_COLLECTION).upload(PNG, { name: "handed.png", for: b.user.id });
+        const bGets = await B.files.link(handed.ref);
+        check("the person a file was handed to can open it", typeof bGets.url === "string");
+        await refuse("anyone else is refused the handed file", "not_found",
+          () => C.files.link(handed.ref));
+      } catch (e) {
+        if (e.code === "unsupported_file_type") skip("handed-file probes", `"${DIRECT_COLLECTION}" doesn't accept PNG uploads`);
+        else throw e;
+      }
+      await A.collection(DIRECT_COLLECTION).delete(msg.id);
+    } else skip("direct-rule probes (recipient scoping, handed files)", "set DIRECT_COLLECTION");
+
+    // community: other people's screens get text, never markup — and
+    // drafts stay invisible until published.
+    if (COMMUNITY_COLLECTION) {
+      await refuse("HTML into a community field is refused", "html_not_allowed",
+        () => A.collection(COMMUNITY_COLLECTION).create({ [TEXT_FIELD]: "<b>hi</b>" }));
+      const draft = await A.collection(COMMUNITY_COLLECTION).create({ [TEXT_FIELD]: "draft probe" }, { published: false });
+      const anon = await g.collection(COMMUNITY_COLLECTION).list({ limit: 100 });
+      check("an unpublished draft is invisible to the public", !anon.records.some((r) => r.id === draft.id));
+      await A.collection(COMMUNITY_COLLECTION).delete(draft.id);
+    } else skip("community probes (plain text, drafts)", "set COMMUNITY_COLLECTION");
+
+    // entitlements: no plan, no access — and the error names the plan.
+    if (GATED_COLLECTION) {
+      const e = await refuse("no plan → entitlement_required", "entitlement_required",
+        () => B.collection(GATED_COLLECTION).list());
+      if (e?.code === "entitlement_required")
+        check("the refusal names the plan key (err.requires)", typeof e.requires === "string" && e.requires.length > 0, e.requires);
+    } else skip("entitlement probe (paid access)", "set GATED_COLLECTION");
+  } else {
+    console.log(SK ? "· Tier B skipped — sk_live can never mint test sessions (by design)"
+                   : "· Tier B skipped — set SECRET_KEY (sk_dev) to prove cross-user isolation");
+  }
+} catch (e) {
+  console.error(`\nreaffirm could not complete — this is a config or connectivity failure, NOT a boundary verdict:`);
+  console.error(`  ${e.code ?? "(no code)"} — ${e.message}`);
+  if (e.code === "unknown_collection") console.error("  → a CONFIG name doesn't exist in this app. Fix the CONFIG block at the top of this file.");
+  if (e.code === "capability_required") console.error("  → SECRET_KEY can't start test sessions. Make one that can: npx gemmein change create server_key --name reaffirm --access all --capability test-sessions");
+  process.exit(2);
+}
+
+console.log(fail ? `\n${fail} boundary check(s) FAILED` : "\nall boundaries reaffirmed");
+process.exit(fail ? 1 : 0);

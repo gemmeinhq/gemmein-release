@@ -5,7 +5,7 @@
 // at build time (docsIndex.generated.ts, generated from the docs site's
 // own build step). Shared by the stdio server and the hosted connector
 // through tools.ts.
-import { DOCS_PAGES, ERROR_PAGES, type DocsPage } from "./docsIndex.generated.ts";
+import { DOCS_PAGES, ERROR_CODES, type DocsPage } from "./docsIndex.generated.ts";
 
 export const DOCS_ORIGIN = "https://docs.gemmein.com";
 
@@ -14,9 +14,15 @@ export function mdUrl(path: string, id?: string | null): string {
   return `${DOCS_ORIGIN}${path === "/" ? "/index" : path}.md${id ? `#${id}` : ""}`;
 }
 
-/** The code's own page, or null when the site has none. */
-export function errorPageUrl(code: string): string | null {
-  return ERROR_PAGES.has(code) ? `${DOCS_ORIGIN}/errors/${code}` : null;
+/** The code's row in the one error table (each code's first row is anchored
+ *  by the code), or null when the table has none. There is no page per code. */
+export function errorRowUrl(code: string): string | null {
+  return ERROR_CODES.has(code) ? `${DOCS_ORIGIN}/errors#${code}` : null;
+}
+
+/** A kind's own page on the site: /errors/<kind, with dashes>. */
+export function kindPageUrl(kind: string): string {
+  return `${DOCS_ORIGIN}/errors/${kind.replace(/_/g, "-")}`;
 }
 
 export type SectionHit = { url: string; page: string; heading: string | null; snippet: string };

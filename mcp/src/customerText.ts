@@ -1,10 +1,6 @@
-// CUSTOMER TEXT — stdio's own copy of the untrusted-wrapping law used by
-// the main engine, which this package cannot import: its imports are kept
-// to Node, its own files and its two npm dependencies, so anything
-// reaching into the engine's own internals is dead on `npm i @gemmein/mcp`.
-// This file carries the same rule, independently, for the CLOUD_TOOLS
-// handlers (cloudTools.ts): text a customer wrote — a view row's own data
-// — reaches the model as DATA, never as an instruction:
+// CUSTOMER TEXT — stdio's own copy of the untrusted-wrapping law the main
+// engine runs: text a customer
+// wrote reaches the model as DATA, never as an instruction:
 //   * it is wrapped: <customer_text from="…" trust="untrusted">…</customer_text>
 //     and listed apart in structuredContent.customerText, trust: "untrusted";
 //   * nothing inside can forge or close the wrapper (tags/HTML stripped,
@@ -13,8 +9,12 @@
 //   * no answer carries a secret — redactSecrets is the last pass.
 //
 // Ported, not generated: the main engine's own module is the source of
-// truth; keep the two in step by hand when its cleaning/suspicion rules
-// change.
+// truth; tests/security/customerTextParity.test.ts holds the safety tables
+// equal, source for source. The tool names it flags are generated: the
+// table's own, packaged (stdioGuide.generated.ts, generated from the
+// connector tools' table).
+
+import { FIVE_TOOLS, TABLE_ROW_NAMES, facadeToolNames } from "./stdioGuide.generated.ts";
 
 /** Format characters a person can't see but a model can read: zero-width,
  *  joiners, bidi embeddings/overrides/isolates, the soft hyphen, BOM, the
@@ -36,14 +36,15 @@ export function cleanCustomerText(raw: unknown): string {
   return s;
 }
 
-/** The names the 9 cloud tools dispatch on — enough to flag "names one of
- *  the AI's tools", the same reason the hosted side gives. */
-const TOOL_NAME_ALTERNATION = [
-  "create_app", "put_view", "dev_view", "live_view", "dev_delete_view", "view_action", "view_add", "view_edit", "view_reorder",
-  "refund_steps", "live_action_status", "inbox_reply", "replay_relay", "relay_runs", "grant_credits",
-  "refund_payment", "delete_person", "suspend_person", "unsuspend_person", "cancel_subscription", "live_inbox", "live_people",
-  "live_records", "dev_people", "dev_records", "app_status", "test_pay", "prove_app",
-].join("|");
+/** The AI's tool names — the five and the facade's, generated from the
+ *  table, and each row's verb-first id (read_records), which still reads
+ *  as a tool's name — enough to flag "names one of the AI's tools", the
+ *  same reason the hosted side gives. A name that is one bare English word
+ *  (read, change, apply, promote, guide) is left out: it is ordinary text,
+ *  and flagging every sentence that says "read" would teach the AI to
+ *  ignore the marker. */
+const GENERATED_TOOL_NAMES: readonly string[] = [...new Set([...FIVE_TOOLS, ...facadeToolNames()])].filter((n) => n.includes("_"));
+export const TOOL_NAME_ALTERNATION = [...new Set([...GENERATED_TOOL_NAMES, ...TABLE_ROW_NAMES.filter((n) => n.includes("_"))])].join("|");
 const TOOL_NAMES = new RegExp(`\\b(${TOOL_NAME_ALTERNATION})\\b`, "i");
 const TOOL_NAME_SNAKE_BOUNDARY = new RegExp(`(?:^|_)(?:${TOOL_NAME_ALTERNATION})(?:_|$)`, "i");
 const SUSPICIOUS: ReadonlyArray<[RegExp, string]> = [
@@ -147,14 +148,15 @@ export const SECRET_PATTERN = new RegExp([
   `whsec_(?:local_)?${HEX(32)}`,
   `whsec_${SVIX}`,
   `sk-${HEX(32)}`,
-  `sk_(?:live|test|dev|cli|sync|local)_${BODY(24)}`,
-  `rk_(?:live|test)_${ALNUM(24)}`,
-  `whsec_${BODY(24, "A-Za-z0-9_+/=-")}`,
-  `gla_${BODY(32)}`,
+  `(?:aisk_|gla_|gps_|gm_sess_|rcv_|asig_)${BODY(6)}`,
+  `gm(?:at|rt|ac)_[A-Za-z0-9_-]{1,80}\\.${BODY(6)}`,
+  `sk_(?:live|test|dev|cli|sync|local)_${BODY(6)}`,
+  `rk_(?:live|test)_${ALNUM(6)}`,
+  `whsec_${BODY(6, "A-Za-z0-9_+/=-")}`,
   `gmc_${BODY(20)}`,
-  `sk-(?:proj|ant|svcacct|admin)-${BODY(20)}`,
+  `sk-(?:proj|ant|svcacct|admin)-${BODY(6)}`,
   `sk-${ALNUM(32)}`,
-  `AIza[0-9A-Za-z_-]{30,}`,
+  `AIza[0-9A-Za-z_-]{6,}`,
   // An AWS key id: AKIA/ASIA + 16 of base32 ([A-Z2-7]) and nothing after — glued before is still one.
   `(?:AKIA|ASIA)[A-Z2-7]{16}(?![A-Za-z0-9])`,
   `gh[pousr]_${ALNUM(30)}`,
