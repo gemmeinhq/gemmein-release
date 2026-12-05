@@ -72,6 +72,17 @@ export type ToolAnswer = {
   isError?: boolean;
 };
 
+/** A non-error answer's structured fields: the door's own, or — when it has
+ *  none of its own (`format`/`ok` don't count — every guide door among them) —
+ *  its content's text, so an AI app that reads only structuredContent still
+ *  sees the answer. Both servers this package's tools run behind shape their
+ *  ok answers through this. */
+export function scOrText(a: ToolAnswer): Record<string, unknown> {
+  const sc = (a.structuredContent ?? {}) as Record<string, unknown>;
+  const ownFields = Object.keys(sc).some((k) => k !== "format" && k !== "ok");
+  return ownFields ? sc : { ...sc, text: a.content.map((c) => ("text" in c ? c.text : "")).join("\n") };
+}
+
 export type ToolHost = {
   /** The server's version in the initialize answer (@gemmein/mcp's own). */
   version: string;
