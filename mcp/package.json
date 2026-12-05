@@ -1,6 +1,6 @@
 {
   "name": "@gemmein/mcp",
-  "version": "0.22.0",
+  "version": "0.22.1",
   "mcpName": "com.gemmein/mcp",
   "description": "Gemmein MCP server \u2014 gives coding agents the Gemmein guide (how Gemmein works, the rules, the error kinds, the SDK reference, what changed) as one tool, packaged inside it, with no account and nothing read from the network. The offline check of app.gemmein.json is `npx gemmein check`; every other Gemmein tool is on the hosted connector at https://api.gemmein.com/mcp/core.",
   "license": "MIT",
