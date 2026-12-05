@@ -420,6 +420,16 @@
    },
    "artifactFormat": "v1",
    "notes": "Corrections to the guide your AI reads (CLI approvals in Development last 7 days, Functions run inside relays, Live server keys are shown once in the browser, ChatGPT's plugin route, one support reply time on every plan) and clearer wording in a few messages. No behaviour change."
+  },
+  {
+   "version": "0.31.0",
+   "date": "2026-12-04",
+   "files": {
+    "gemmein.js": "2a6b9ad7d7c85e27a189f7c870ad076246fc2fc88648a08d6123d120b9494318",
+    "llms.txt": "f3a3c80003864ae395d7fb202932f0ecb6db7295b507fbb27fa2ad9db4a30ffb"
+   },
+   "artifactFormat": "v1",
+   "notes": "Local development is removed in favour of one file and one cloud Development; app.gemmein.json refuses more mistakes before they land; the CLI collapses to 15 commands; naming Live now means Live."
   }
  ]
 }
