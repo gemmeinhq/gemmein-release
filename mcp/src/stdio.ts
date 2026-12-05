@@ -13,7 +13,7 @@
 // Every other tool name answers one line: connect the hosted connector.
 
 import { ERROR_KINDS, GUIDE_TOOL, TOOL_FORMAT, TOOL_FORMATS } from "./stdioGuide.generated.ts";
-import { callTool, type ServedTools, type ToolAnswer, type ToolDefinition, type ToolHost } from "./tools.ts";
+import { callTool, scOrText, type ServedTools, type ToolAnswer, type ToolDefinition, type ToolHost } from "./tools.ts";
 
 type Json = Record<string, unknown>;
 
@@ -61,8 +61,11 @@ function errorOf(code: string, happened: string, doNext: string): ToolAnswer {
 /** A door's answer in the one shape (the hosted connector's shaped): format
  *  and ok on top; an error's kind, code, message and do. */
 function shaped(a: ToolAnswer): ToolAnswer {
+  if (!a.isError) {
+    const sc = scOrText(a); // an answer with nothing structured of its own carries its text in its structured part too
+    return { ...a, structuredContent: { format: TOOL_FORMAT, ok: true, ...sc } };
+  }
   const sc = (a.structuredContent ?? {}) as Json;
-  if (!a.isError) return { ...a, structuredContent: { format: TOOL_FORMAT, ok: true, ...sc } };
   const text = a.content.map((c) => ("text" in c ? c.text : "")).join("\n");
   const code = typeof sc.code === "string" && sc.code ? sc.code : "refused";
   const d = typeof sc.do === "string" && sc.do.trim() ? sc.do : (ERROR_KINDS[code]?.do ?? "");
