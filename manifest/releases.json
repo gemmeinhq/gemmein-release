@@ -430,6 +430,16 @@
    },
    "artifactFormat": "v1",
    "notes": "Local development is removed in favour of one file and one cloud Development; app.gemmein.json refuses more mistakes before they land; the CLI collapses to 15 commands; naming Live now means Live."
+  },
+  {
+   "version": "0.31.1",
+   "date": "2026-12-05",
+   "files": {
+    "gemmein.js": "30d4103900c69b82386853c0f49f71df2ff34576b5321b779cf457a6d7cca294",
+    "llms.txt": "9012c49711db0716d2c59e38275db6ce63ca9b77f94f551bf8c47dad75959a06"
+   },
+   "artifactFormat": "v1",
+   "notes": "Connecting an AI app to a new account works again, every CLI command reaches your app again, and an approval always does what its page showed."
   }
  ]
 }
