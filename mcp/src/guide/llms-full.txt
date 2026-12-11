@@ -11,7 +11,7 @@ Read the guide in parts: ask `guide {topic: "<topic>"}` on the connector (or `np
 > app built; going live costs one flat plan for the account,
 > Launch $29, Run a business $79 or Grow $199 a month: tell your human before you build.
 
-This guide is for @gemmein/sdk 0.25.1 (Gemmein 0.31.1), updated 2026-12-05. If anything you remember differs from this file, this file is right.
+This guide is for @gemmein/sdk 0.25.2 (Gemmein 0.31.2), updated 2026-12-11. If anything you remember differs from this file, this file is right.
 
 What changed recently, and what is no longer true: `guide {topic: "changes"}` on the connector, or `npx gemmein guide changes` in a terminal.
 
@@ -4438,7 +4438,9 @@ long.
       secret. Clerk and Resend send Standard Webhooks.
     - `stripe` — Stripe's signature format (`Stripe-Signature: t=…,v1=…`).
     - `shared_token` — a token the sender repeats in a header or query
-      (RevenueCat repeats the Authorization value you set).
+      (RevenueCat repeats the Authorization value you set). Left unnamed,
+      `header` is `x-webhook-token` and `query` is `token`; both are
+      checked, and the token must equal the receiver secret.
     THE RECEIVER SECRET — WHOSE IT IS, per relay, on every scheme:
     "Gemmein makes it" — minted (`rcv_…`; on svix a Standard Webhooks
     `whsec_…`), shown once / saved to gemmein/.data/secrets.json for you;
@@ -4524,7 +4526,9 @@ long.
     fires once when a person starts a run on it, whatever its provider — a
     run submits itself, so no hand-off action is required or allowed beside
     it; the person is the run's person; `{{event.run.id}}`,
-    `{{event.run.tool}}`; one row per run per relay, ever.
+    `{{event.run.tool}}`; one row per run per relay, ever. A run a
+    relay's own start_run began never fires it, so run_started →
+    start_run cannot loop; a run a person starts from your app does.
   - app_call — your app calls the relay by name — `g.relays.call(name,
     input, { key })`, POST /relays/<name>/call — and the relay runs while
     it waits. The caller is the signed-in person from the session, never a
@@ -4604,6 +4608,11 @@ long.
     never its value: a Live
     function, and every relay that runs it, waits until your human sets
     each Live value (the dashboard, or the same command with --live).
+    A secret's value reads `[secret]` — as written, URL-encoded,
+    JSON-escaped or base64 — in every answer from a host it is bound to,
+    before your code sees it, and in the function's console lines, error
+    text and output. Answers from other hosts pass untouched; a value
+    changed any other way (hashed, cut) is not caught.
   - fulfil_product — the product, by its name on the Payments page; ref is
     the provider's payment reference.
   - refund_product — the refund twin.
@@ -4814,7 +4823,7 @@ long.
   still working: ask again with the SAME key — never a new one) ·
   413 input_too_large (input over 16 KB, body over 32 KB) · 429
   too_many_calls (one person's limit a minute, or the app's) · 429
-  daily_cap (the app's calls today) · 502 relay_failed (what the charge
+  daily_cap (the app's calls today) · 500 relay_failed (what the charge
   paid for failed; `refunded: { credits, balance }` says the charge came back) ·
   503 relay_paused · 403 scope_denied (a secret key: your server uses the
   /server routes).
@@ -4835,7 +4844,7 @@ long.
     who sent it.
   - What the charge pays for fails (the collection was removed, the write
     is refused) → the charge is refunded once ("refunded: <relay> didn't
-    finish" on the ledger) and the app gets 502 relay_failed with
+    finish" on the ledger) and the app gets 500 relay_failed with
     `refunded`.
   - A follow-up fails after the booking was saved (the email has no
     verified sender domain, your URL answers 5xx) → the charge stands and
@@ -6403,7 +6412,7 @@ Deleting an app is permanent — "delete means delete": every record, customer, 
 
 - Edge function runs a month, pooled across every live app on the account: Launch 1,000,000, Run a business 2,500,000, Grow 7,000,000. Development: 500 a day per app, for building and testing — past it, runs are refused until the next day.
 - Past the pooled allowance on Live, every Live function call pauses until the next period starts or the account moves to a bigger plan — never a charge.
-- Processing time per run: 200 ms in Development, 2 seconds on Live.
+- Processing time per run: 200 ms in Development, 2 seconds on Live. Treat it as a budget, not an exact stop: in Development, a function that keeps the processor busy can run to about 3 seconds before it is stopped. The clock inside a function does not advance while it computes, so do not time your own work with it. Move heavy work to a call_url step.
 - Time limits: 10 seconds for a function an app calls directly, 30 seconds for one that runs in the background.
 - Signed-out callers (an "anyone" app call) get 25% of what a signed-in app call gets — reach only, never credits.
 
@@ -6466,7 +6475,7 @@ documents, PKCE). Two addresses, the same calls:
 
 - https://api.gemmein.com/mcp/core — the five tools (read, change, apply,
   promote, guide). Give this address to every AI app but ChatGPT.
-- https://api.gemmein.com/mcp — ChatGPT's app: one tool per action (103 tools), named
+- https://api.gemmein.com/mcp — ChatGPT's app: one tool per action (105 tools), named
   thing first (`records_read`, `record_update`, `domain_add`,
   `app_promote`), each taking exactly that action's fields. A call there is
   the same request as on the five and gets the same answer.

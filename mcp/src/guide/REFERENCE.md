@@ -2189,7 +2189,7 @@ relays, Development 60 a minute and 2,000 a day, Live 1,200 a minute and
 | 413 `input_too_large` | the app call's input over 16 KB, or the body over 32 KB |
 | 400 `invalid_key` · `invalid_body` | the key is not text ≤ 200 (or not random on `anyone`); the body is not a JSON object |
 | 429 `too_many_calls` · `daily_cap` | a person's minute, the app's minute or the app's day |
-| 502 `relay_failed` (+ `refunded: { credits, balance }`, or `refundPending: { credits }`) | what the charge paid for failed; the charge came back (or is being retried until it lands) |
+| 500 `relay_failed` (+ `refunded: { credits, balance }`, or `refundPending: { credits }`) | what the charge paid for failed; the charge came back (or is being retried until it lands) |
 | 503 `relay_paused` | the relay is paused |
 
 | Surface | Signature | Returns |
