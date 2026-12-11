@@ -7,7 +7,7 @@ Read the guide in parts: ask `guide {topic: "<topic>"}` on the connector (or `np
 > app built; going live costs one flat plan for the account,
 > Launch $29, Run a business $79 or Grow $199 a month: tell your human before you build.
 
-This guide is for @gemmein/sdk 0.25.1 (Gemmein 0.31.1), updated 2026-12-05. If anything you remember differs from this file, this file is right.
+This guide is for @gemmein/sdk 0.25.2 (Gemmein 0.31.2), updated 2026-12-11. If anything you remember differs from this file, this file is right.
 
 What changed recently, and what is no longer true: `guide {topic: "changes"}` on the connector, or `npx gemmein guide changes` in a terminal.
 

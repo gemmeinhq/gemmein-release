@@ -614,6 +614,14 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "do": "Connect the AI app first, without Live access, and approve that; then let it ask for Live access on its own."
   }
  ],
+ "connection_ended": [
+  {
+   "status": "409",
+   "kind": "retry",
+   "happened": "app_switch's own connection ended between the approval and the carry-out — nothing was switched.",
+   "do": "Ask again — a fresh request is approved on a working connection."
+  }
+ ],
  "connector_error": [
   {
    "status": "—",
@@ -1086,14 +1094,14 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "—",
    "kind": "retry",
-   "happened": "The function is already running as many times at once as this app may. An app's call through the relay answers 429."
+   "happened": "The app is already running as many functions at once as it may (in Development, 1 per app and 2 across your apps), so this run did not start. The run's own sentence names the function running now. An app's call through the relay answers 429."
   }
  ],
  "function_crashed": [
   {
    "status": "—",
    "kind": "retry",
-   "happened": "The function crashed in the runtime. The run record carries what the runtime said; an app's call through the relay answers 502."
+   "happened": "The function crashed in the runtime. The run record carries what the runtime said; an app's call through the relay answers 500."
   }
  ],
  "function_in_use": [
@@ -1136,7 +1144,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "—",
    "kind": "retry",
-   "happened": "The function ran too long and was stopped at its wall clock. An app's call through the relay answers 504."
+   "happened": "The function ran too long and was stopped at its wall clock. An app's call through the relay answers 503."
   }
  ],
  "functions_capped": [
@@ -2203,6 +2211,14 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "happened": "An environment holds at most 50 active secret keys, and making another was refused: “Revoke a key to make another”. Every active key is listed on Keys. Rotating a key is never refused."
   }
  ],
+ "key_mismatch": [
+  {
+   "status": "409",
+   "kind": "developer_fault",
+   "happened": "`g.relays.call`: the same key came with a different `input` than the one it was first used with.",
+   "do": "Send the exact original input to get that call's own result back, or use a new key for a different call."
+  }
+ ],
  "key_mode_mismatch": [
   {
    "status": "400",
@@ -2630,6 +2646,14 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "status": "400",
    "kind": "developer_fault",
    "happened": "`notify()`'s text is missing or over 10,000 characters; the message says which. It is plain text: a notification, not a campaign."
+  }
+ ],
+ "not_a_connection": [
+  {
+   "status": "409",
+   "kind": "developer_fault",
+   "happened": "app_switch moves an AI app's own connection to another app — the key that asked isn't a connector's.",
+   "do": "Call app_switch on a connector's own connection."
   }
  ],
  "not_a_customer": [
@@ -3568,7 +3592,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
  ],
  "relay_failed": [
   {
-   "status": "502",
+   "status": "500",
    "kind": "show_message",
    "happened": "`g.relays.call`: what the charge paid for failed (the collection was removed, the write was refused). The credits came back once; the answer carries `refunded: { credits, balance }`, or `refundPending` while Gemmein retries the refund until it lands. It is also the alert a relay raises when an event ends dead."
   }
@@ -4464,6 +4488,14 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "status": "409",
    "kind": "developer_fault",
    "happened": "Email templates are saved in Development."
+  }
+ ],
+ "test_call_unavailable": [
+  {
+   "status": "501",
+   "kind": "show_message",
+   "happened": "This server can't call an automation as a test member.",
+   "do": "Nothing to change — try again later."
   }
  ],
  "test_checkout_unknown": [
