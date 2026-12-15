@@ -33,4 +33,4 @@ export const RULE_USE_FOR: Readonly<Record<string, string>> = {
   "community": "boards, multi-author blogs and profiles",
 };
 
-export const APP_ONLY_REFUSED_SETTINGS: readonly string[] = ["openFields","lockedFields","publishing","fields","directInitiation","requires"];
+export const APP_ONLY_REFUSED_SETTINGS: readonly string[] = ["openFields","lockedFields","publishing","directInitiation","requires"];

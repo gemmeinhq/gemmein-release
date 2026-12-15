@@ -92,7 +92,7 @@ happens in the owner's dashboard, deliberately not in this SDK.
 | `signInWithGoogle` | `(options?: { returnUrl?: string })` | `Promise<void>` — **web only**: redirects the browser to Google; `returnUrl` defaults to `location.href` and must be one of this app's verified domains. On return, call `completeGoogleRedirect()` once — `location.hash` never carries a session, only a short-lived login code. Throws `no_browser` with no `window`; a native app calls `exchangeIdToken` instead |
 | `completeGoogleRedirect` | `()` | `Promise<AuthSession \| null>` — call once on the page `signInWithGoogle`'s `returnUrl` lands on. Reads the login code off `location.hash` (clearing it at once), redeems it with the PKCE verifier `signInWithGoogle` kept in `sessionStorage`, and stores the session exactly like `verifyEmailCode`. Returns `null` (does nothing else) when the hash carries no code — safe to call unconditionally on every page load. A code with no matching verifier, used twice, or expired throws a typed `GemmeinError`, never a silent session |
 | `getGoogleNonce` | `()` | `Promise<string>` — **native/Expo only**: call this FIRST, before asking Google's own sign-in widget for an ID token, and pass the nonce it returns as the `nonce` Google signs into the token. Single-use, 10-minute TTL — mint one per attempt |
-| `exchangeIdToken` | `(provider: "google", idToken: string)` | `Promise<AuthSession>` — a client that already holds a Google ID token (native/Expo's own Google sign-in widget, or GemmeinSwift) exchanges it directly. The token's nonce must be one `getGoogleNonce()` minted for THIS app — anything else (missing, unrecognized, already used) is refused `google_nonce_required`. The first exchange spends that same nonce, so exchanging the SAME token again is also `google_nonce_required`, not `invalid_id_token` — the single-use-token replay check behind it exists as defence in depth but can no longer be reached by a nonce-bound token. **Native apps need their OWN Google Cloud Web client** as the token's audience (`serverClientId` on Android, `GIDConfiguration.serverClientID` on iOS, pasted into Settings → Connections as the app's own client) — Gemmein's shared client only ever works for `signInWithGoogle`'s browser redirect; a native SDK's token on the shared client is refused `invalid_id_token` (bad audience), with a message naming this fix |
+| `exchangeIdToken` | `(provider: "google", idToken: string)` | `Promise<AuthSession>` — a client that already holds a Google ID token (native/Expo's own Google sign-in widget, or GemmeinSwift) exchanges it directly. The token's nonce must be one `getGoogleNonce()` minted for THIS app — anything else (missing, unrecognized, already used) is refused `google_nonce_required`. The first exchange spends that same nonce, so exchanging the SAME token again is also `google_nonce_required`, not `invalid_id_token` — the single-use-token replay check behind it exists as defence in depth but can no longer be reached by a nonce-bound token. **Native apps need their OWN Google Cloud Web client** as the token's audience (`serverClientId` on Android, `GIDConfiguration.serverClientID` on iOS, pasted into Settings → Customer sign-in as the app's own client) — Gemmein's shared client only ever works for `signInWithGoogle`'s browser redirect; a native SDK's token on the shared client is refused `invalid_id_token` (bad audience), with a message naming this fix |
 | `currentUser` | `()` | `Promise<CurrentUser>` — **never throws** for session state; safe on load |
 | `logout` | `()` | `Promise<void>` — ends THIS device's session; their other devices stay signed in **(the method is `logout`, not `signOut`)** |
 | `onSignedOut` | `(listener: (event: { reason: "signed_out" \| "revoked" \| "expired" }) => void)` | `() => void` (stop listening) — fires when the session ends, however it ended; the token is already cleared. Route to sign-in from here |
@@ -228,7 +228,8 @@ What happens if…
 
 `name` must be **lowercase letters, numbers, and underscores** (`saved_games`,
 never `savedGames` — a bad name throws synchronously). Collections are created
-by the app owner in the dashboard, never by the SDK.
+by app.gemmein.json's `collections` section (`npx gemmein apply`) or in the
+owner's dashboard, never by the client SDK.
 Names JavaScript owns (`constructor`, `toString`, `__proto__`…) are refused as
 collection and field names — a plain object inherits them.
 
@@ -463,8 +464,8 @@ that never wrote the field holds its default there. The ordered operators,
 `contains`, `startsWith` and `exists` read the stored value only, so a record
 showing a default is not found by them. Server-managed fields (`id`,
 `createdAt`, `ownerUserId`…) are refused in `where` as before. The same
-grammar serves `list`, `watch`, `count` and `stats`, and a relay's `when` and
-`where` (a relay keeps its own cap of 20 fields, 3 operators each). A `where`
+grammar serves `list`, `watch`, `count` and `stats`, and an automation's `when` and
+`where` (an automation keeps its own cap of 20 fields, 3 operators each). A `where`
 outside the grammar — a sixth field, a fourth operator on
 one field, an operator the engine does not have, an empty set, text over 200
 characters — is 400 `invalid_filter`, and the message names the field and
@@ -516,7 +517,7 @@ reader's own scope — it can only return fewer records, never more. With
 (`published: false`, seen only by its author), an author's edit of an
 approved post sends it back to waiting, and only the back office publishes:
 the dashboard's Data page, the owner's server with a secret key, or a
-relay. The Data page shows how many posts wait.
+automation. The Data page shows how many posts wait.
 
 ```ts
 const page = await posts.list({ count: true, where: { topic: "news" } })
@@ -564,13 +565,13 @@ everything already. `"publishing"`: community only — refused on public_read
 | the author unpublishes their own approved post | allowed — `update(id, {}, { published: false })` |
 | the author saves an approved post with every value unchanged | it stays approved — only a real change re-queues |
 | the author edits an approved post | saved, and back to `published: false` until approved again — the Data page counts it as waiting ("new or edited after approval") |
-| the owner approves | Records flips it to published (or a secret key's `update(id, {}, { published: true })`, or a relay) |
+| the owner approves | Records flips it to published (or a secret key's `update(id, {}, { published: true })`, or an automation) |
 | any `"publishing"` sits on a public_read or app_only collection | refused (400 `invalid_publishing`): neither has posts for anyone to approve; leave publishing out — a setting that would do nothing is never silently accepted |
 | `"owner approves"` sits on a private/direct/addressed/admin_write collection | refused before anything changes: `npx gemmein check` refuses it offline and `npx gemmein apply`'s plan refuses it before anything is saved, the dashboard answers 400 `invalid_publishing` |
 | `"publishing"` holds anything but `"authors publish"` or `"owner approves"` (a typo) | refused the same way — a typo never leaves posts public by accident |
 | app.gemmein.json says `"owner approves"` but the cloud collection already exists without it | `npx gemmein apply`'s plan reports it and changes nothing until you apply — set **Publishing** on the dashboard, or apply the file |
 | the owner changes the rule of a community collection whose posts wait | refused 409 `posts_waiting` — approve or delete the waiting posts, or set Publishing to "authors publish", first; once nothing waits the change goes through and the setting is removed |
-| moderation is on and nobody approves | posts wait, visibly: the Data page shows the number waiting; a relay with `trigger.published: false` can email the owner on each new one |
+| moderation is on and nobody approves | posts wait, visibly: the Data page shows the number waiting; an automation with `trigger.published: false` can email the owner on each new one |
 | the setting is removed again | new posts publish as their authors say; posts still waiting stay drafts until published |
 
 **Example.** A recipe board where anyone can post but only approved recipes
@@ -654,9 +655,9 @@ unchanged.
 | a secret key calls `open()` | 403 `open_field_needs_person` — counts and flags are each person's own |
 | someone who cannot read the record calls `open()` | 404 — nothing moves |
 | the author edits an approved post that has likes | the edit re-queues it as before; a like on it never does |
-| a relay should hear an acknowledgement | `trigger: { kind: "data_change", collection: "notices", on: ["updated"], openField: "read", direction: "added" }` — it fires on each change to that field (each add, each take-back, each choice; `direction` narrows it to one of "added", "taken back", "set"); the payload's `open` names the field, the operation and the direction, never the person |
-| an `openField` trigger is put on a relay that grants, charges or credits (access, plans, products, credits, runs) | refused at `npx gemmein check`/`apply`, the dashboard and the API: "a like or a choice can't move money — trigger this relay on a record update or a payment instead" |
-| a relay listens for `on: ["updated"]` without `openField` | it never fires on a like, a choice or a flag — only on content edits |
+| an automation should hear an acknowledgement | `trigger: { kind: "data_change", collection: "notices", on: ["updated"], openField: "read", direction: "added" }` — it fires on each change to that field (each add, each take-back, each choice; `direction` narrows it to one of "added", "taken back", "set"); the payload's `open` names the field, the operation and the direction, never the person |
+| an `openField` trigger is put on an automation that grants, charges or credits (access, plans, products, credits, runs) | refused at `npx gemmein check`/`apply`, the dashboard and the API: a grant says "<action> can't run on a change to <collection>'s <field>: any reader of <collection> could set it off for themselves…", a take says "a like or a choice can't move money" — give paid access from a payment automation or a lockedFields change |
+| an automation listens for `on: ["updated"]` without `openField` | it never fires on a like, a choice or a flag — only on content edits |
 | a reader likes or sets a choice | `record.version` does not move — an author's `ifVersion` stays good; a sealed numeric default is the counter's starting value |
 | one person changes the same record's open fields more than 10 times a minute | 429 `open_field_too_fast` — show the last state and let them try again |
 | the dashboard's record editor changes a counter | refused (400 `open_field_write`); saving the record keeps the stored counter |
@@ -893,9 +894,13 @@ people).
 `checkout`, `buy` and `manage` open Stripe in a **new tab** instead of
 navigating — Stripe's pages refuse to be framed. Detected by
 `window.top !== window.self`. If the browser blocks the tab, show the
-resolved `url` as a link. The buyer's landing page after paying is the
-app's verified domain (its return path), or Stripe's confirmation page
-while none is verified — never the page that started it.
+resolved `url` as a link. The buyer's landing page after paying, with the
+environment's return path, is the first of: your own verified domain (while
+Gemmein hosts a published, online Live site, once that domain shows it);
+`<slug>.gemmein.dev` once the Live site has published and is online; for a
+Development Payment Link, Development's own preview (`<slug>-dev.gemmein.dev`)
+once the site has published there; otherwise Stripe's confirmation page —
+never the page that started it.
 
 **Swift.** Nothing navigates: `checkout` and `buy` answer a url and the app
 opens it (`openURL`, `SFSafariViewController`). No frame, so no new-tab rule.
@@ -942,13 +947,13 @@ A plan is sold one of three ways, set by `payments.plans.<name>.sold` in
 app.gemmein.json (or asked of your AI): **via Stripe** —
 a price, with Stripe connected by a restricted key, and the Payment Link
 Gemmein makes (`checkout` navigates there; Stripe's webhooks write the
-subscription, its cancellations and lapses end it); **via a relay** — any
+subscription, its cancellations and lapses end it); **via an automation** — any
 provider whose webhook the founder maps (GoCardless, Lemon Squeezy, Paddle,
-bank transfer) grants it with the `grant_plan` relay action and ends it
+bank transfer) grants it with the `grant_plan` automation action and ends it
 with `revoke_plan`; or **not yet**. Subscription state is written by Stripe
-webhooks OR by a relay you configured, never by the app. `mine()` answers
+webhooks OR by an automation you configured, never by the app. `mine()` answers
 the same `{ plan, status }` whichever road wrote it. `checkout` on a plan
-sold via a relay or not yet answers 409 `plan_not_sellable`. A relay-sold
+sold via an automation or not yet answers 409 `plan_not_sellable`. A relay-sold
 plan is active until `revoke_plan` — there is no lapse timer; the
 provider's end-of-access webhook is the revoke (expiry, end of period or a
 refund), never a "will not renew" cancellation.
@@ -956,9 +961,9 @@ refund), never a "will not renew" cancellation.
 A product is sold one of three ways, set by `payments.products.<name>.sold`
 in app.gemmein.json (or asked of your AI): **via
 Stripe** — a price, with Stripe connected, and the Payment Link Gemmein
-makes (`buy` navigates there); **via a relay** — any
+makes (`buy` navigates there); **via an automation** — any
 provider whose webhook the founder maps (GoCardless, Lemon Squeezy,
-Paddle, bank transfer) fulfils it with the `fulfil_product` relay
+Paddle, bank transfer) fulfils it with the `fulfil_product` automation
 action, and refunds it with `refund_product`; or **not yet** — the
 product is defined, its grants and credits are known, no road wired.
 The RevenueCat templates take this road: a purchase runs `fulfil_product`
@@ -967,13 +972,13 @@ and a refund (`CANCELLATION` with `cancel_reason` `CUSTOMER_SUPPORT`) runs
 refund takes back that one purchase's access and credits and marks its
 receipt refunded. An `EXPIRATION` runs `revoke_access`; a plain
 cancellation keeps the access until the period ends.
-`buy` on a product sold via a relay or not yet answers 409
+`buy` on a product sold via an automation or not yet answers 409
 `product_not_sellable`. The price always comes from the provider — the
-Payment Link or the relay — never the app.
+Payment Link or the automation — never the app.
 By-hand grants (trial, promotion, a support comp) are not listed to the
 app — a gated read still succeeds — so never rebuild the paywall from
 `mine()`; let the server refuse with `entitlement_required`. The three grant
-families (purchase-tied, by hand, by relay) and what ends each are in
+families (purchase-tied, by hand, by automation) and what ends each are in
 llms.txt, "Three FAMILIES of grant".
 
 **Setting what is sold — app.gemmein.json's `payments` section and
@@ -1089,7 +1094,7 @@ honestly, not hidden.)
   billing trouble — is exempt from the per-person cap (a security notice never
   loses to order emails), same hourly app cap.
 - **Development is strictly capped:** in the cloud's Development
-  environment every send — `notify` of either kind, a relay's
+  environment every send — `notify` of either kind, an automation's
   `email_person`, the purchase email — shares **20 a day per app** and **50
   a day per account** (429 `development_capped`).
 - `key` makes the send at-most-once through retries: a delivered send answers
@@ -1110,7 +1115,7 @@ honestly, not hidden.)
 - **Three sender words.** A verified domain carries three, set on its page
   in the console: `account`, `support` and `news`. Sign-in codes and
   every email to one person leave from the account word — `notify` of
-  either kind, a relay's `email_person` and Gemmein's own purchase email
+  either kind, an automation's `email_person` and Gemmein's own purchase email
   (the kind sets only the cap); the news word is for broadcasts; the owner's own Inbox
   replies from the support word. Each is a real address: a reply to any of
   them lands in the Inbox, labelled by the word it arrived at.
@@ -1133,7 +1138,7 @@ pack, a plan period, a comp, a promo, a refund — and the balance is what is
 left on the live ones. A grant can carry an expiry: an allowance with no
 rollover ends with its period (on the Stripe road, at the period end the
 invoice names; otherwise when the next period's allowance lands); a
-promotional relay grant ends after the days the relay names; a comp ends on
+promotional automation grant ends after the days the automation names; a comp ends on
 the date the owner set; a pack never does. Spends burn comps and promos
 first, then allowances, then packs — within each, the soonest to end first
 — so bought credits are the last to go. Each ledger line names the grants
@@ -1164,7 +1169,7 @@ Where credits come from, and where they go:
 - **A plan with `credits: { perPeriod, rollover? }`** (the "Credits each period"
   field on the plan): each billing cycle's paid invoice (subscription_create or
   subscription_cycle — never a proration, a one-off or a zero-amount invoice),
-  or on a relay road each payment reference the action's `ref` names, grants
+  or on an automation road each payment reference the action's `ref` names, grants
   that many to the subscriber as a `plan-period` grant, keyed to the period,
   so a resent event grants nothing twice and a renewal grants again. `rollover`
   is the owner's rule for what is left of an earlier period when the next
@@ -1173,24 +1178,28 @@ Where credits come from, and where they go:
   `{ "carryUpTo": 500 }` (at most that many survive, the oldest dying first).
   A full refund of the period's invoice claws back what is left, that
   period's own grant first. The free (default) plan's allowance lands once per
-  person per calendar month (UTC), at their first spend. Saving plans without
-  the `credits` key keeps a stored allowance; `credits: null` removes it;
+  person per calendar month (UTC), at their first spend. In app.gemmein.json
+  the file is the whole plan: an absent `credits.rollover` means `"carry"`,
+  and an absent `paid` means `false` — the plan names the change in words
+  (for example "rollover: none → carry") before apply lands it. Saving plans
+  through the payments save itself (not the file) merges instead: without the
+  `credits` key it keeps a stored allowance; `credits: null` removes it;
   inside it, a missing `rollover` keeps the stored rule and `rollover: null`
   says carry on purpose.
 - **The owner's dashboard** comps by hand from the person's page (≤100,000 per
   action, a note required, an optional expiry date), and shows the meter, the
   live grants with their expiries, the newest 50 non-spend ledger lines and
   the credits the person spent in the last 30 days.
-- **A relay** adds with `grant_credits { amount (1..10,000), reason?,
+- **An automation** adds with `grant_credits { amount (1..10,000), reason?,
   expiresInDays? }` — a promotional grant that burns first and, when
-  `expiresInDays` is set, dies that many days after it lands — see **Relays**.
-- **A relay fires when someone runs low:** a relay whose trigger is
+  `expiresInDays` is set, dies that many days after it lands — see **Automations**.
+- **An automation fires when someone runs low:** an automation whose trigger is
   `{ "kind": "credits_low", "below": 20 }` runs once each time a person's
   spendable credits fall from 20 or more to under 20 — a spend, a refund's
   clawback, an expiry, or (once runs arrive) a reservation — with that person
   as the event's person and `{{event.balance}}`, `{{event.before}}`,
-  `{{event.below}}` in templates. A `grant_credits` action on it refills
-  the person every time they run low; mean it before you write it.
+  `{{event.below}}` in templates. A grant on it is refused (see
+  **Automations → Actions**): the person sets it off by spending.
 - **Your server** spends with `spendCredits`; **the AI route** spends the
   credits the owner set for the named tool, one by default (see **AI**).
   Nothing spends from the browser.
@@ -1346,7 +1355,12 @@ only when the owner switches *record calls* on for that tool — off by
 default. A person reads their own (`g.ai.calls()`) with the answer and
 **never the prompt** — the prompt is the tool's composed request (its
 template or params, filled in), which only the owner reads, by app, in the
-back office. Erasure removes a person's rows.
+back office. Erasure removes a person's rows. An AI app or the CLI reads
+Live's calls (`read ai_calls` with `env: "live"`, `npx gemmein read ai_calls
+--live`) only under the Live-read grant's `logs` category, whose approval
+says it includes AI call records, with their prompts and answers where a
+tool's Record calls is on; prompts, answers and who called leave only while
+"Customer details for AI assistants" is on.
 
 | Method | Signature | Returns |
 |--------|-----------|---------|
@@ -1574,7 +1588,7 @@ pipeline (below). **A provider serves every kind its key sells:**
 | assemblyai | — | — | yes | |
 | elevenlabs | — | speech | `scribe_v2` | |
 | runway | — | video (`gen4_turbo`, `gen4.5`) | — | |
-| external | — | yes | yes | a pipeline (a paid job on your server, AI or not), no relay involved — it submits itself |
+| external | — | yes | yes | a pipeline (a paid job on your server, AI or not), no automation involved — it submits itself |
 
 A tool whose provider does not serve its kind is refused at save with the
 kind's sentence; on OpenAI and Google the model names what it makes
@@ -1619,7 +1633,7 @@ for **that answer**; neither the ref nor the URL is proof of access. When
 it lapses (`urlExpiresAt`), call `g.runs.get(id)` again for a fresh one — the
 `ref` is what stays, and what `g.files` reads.
 
-**A pipeline — a paid job on your server, AI or not** (job 3 of **Relays →
+**A pipeline — a paid job on your server, AI or not** (job 3 of **Automations →
 The three jobs**). When your own server does
 work you charge for, it is a pipeline: Gemmein holds the price, sends the run
 to your server, your server does the work and reports the units it used at
@@ -1629,7 +1643,7 @@ your own compute — and runs on it as a PROVIDER, not a relay-carried hand-off:
 (the key page refuses `external`), no alias, `model` your own label or
 nothing. Starting a run makes the runs runner POST it straight to that
 URL, signed, on the runner's own retry ladder — exactly as a job goes to
-Replicate. **No relay row exists for a pipeline, ever.** Founder contract,
+Replicate. **No automation row exists for a pipeline, ever.** Founder contract,
 in full: give us a URL; we send the run, you send the answer; everything
 else is optional.
 
@@ -1694,13 +1708,13 @@ export default g.pipelines.handle(process.env.PIPELINE_SECRET!, async (run, { pr
 
 Refused addresses (at save, and on every attempt) name the rule:
 `https_only`, `ip_literal`, `own_host`, `unresolvable`, `private_address`.
-**Chaining a run from an event.** A `run_started` relay
+**Chaining a run from an event.** A `run_started` automation
 (`{ "kind": "run_started", "tool": "poster" }`) fires once a run starts on
 that tool — react-only, never a hand-off obligation — so `email_person`
 ("your poster is on its way") or a `start_run` action chaining the next
 tool for the same person may sit on it. This is how an agent runs one hop
 at a time, in a sequence your app composes — Gemmein owns no graph of its
-own and runs none of the agent's code. See the Relays section below: **`run_started`** and
+own and runs none of the agent's code. See the Automations section below: **`run_started`** and
 **Actions → `start_run`**.
 
 | Method | Signature | Returns |
@@ -1882,8 +1896,8 @@ type Grant = {
   together — don't call it twice, and don't cache the answer past the request.
 - **Holdings, not billing.** The gate never returns subscription status,
   amounts, Stripe ids, or a grant's `sourceId` — the source **kind** only
-  (`relay` is the kind a relay's `grant_access` writes; see
-  **Relays**). Gate
+  (`relay` is the kind an automation's `grant_access` writes; see
+  **Automations**). Gate
   on what a person *holds*, never on what they pay. Person id, never an email.
 - **Four capabilities, ticked by the human.** `verifySession` needs none.
   `holdings` needs **"Look up a person's access by id"**; `grantAccess` and
@@ -1903,7 +1917,7 @@ type Grant = {
 - **Manual sources only.** `source` ∈ `manual | trial | promotion | migration`
   (default `manual`). Purchases and subscriptions come from the built-in Stripe
   path; a payment from any other provider that signs its webhooks drives access
-  through a relay (source `relay`). A key cannot mint paid access. A key *may* end a payment-made grant (the same as the
+  through an automation (source `relay`). A key cannot mint paid access. A key *may* end a payment-made grant (the same as the
   dashboard's "end this access"); the payment itself is untouched.
 - **One grant, one reason.** `reason` (≤ 200 chars) is what the owner reads in
   their logs and is never edited. `sourceId` is minted per call, so two calls
@@ -1924,10 +1938,10 @@ type Grant = {
 | `session_revoked` | 401 | A newer sign-in, a sign-out, or the owner ended it — send them back to sign-in |
 | `person_suspended` | 403 | The owner suspended this person — access is off until the owner reactivates them in the dashboard |
 | `person_not_found` | 404 | No person with this id in this app and environment — ids come from `verifySession` or the dashboard, never from an email. Existence is never leaked |
-| `capability_required` | 403 | The key's box isn't ticked — mint a key with "Look up a person's access by id" / "Grant and revoke access" / "Create a person by email before they sign in" / "Spend a person's credits" ticked (purchase and subscription grants come from the built-in Stripe path; another provider's payment grants through a relay) |
+| `capability_required` | 403 | The key's box isn't ticked — mint a key with "Look up a person's access by id" / "Grant and revoke access" / "Create a person by email before they sign in" / "Spend a person's credits" ticked (purchase and subscription grants come from the built-in Stripe path; another provider's payment grants through an automation) |
 | `invalid_email` | 400 | `invitePerson`: the address must look like `name@domain` — trimmed, one `@`, a dotted domain, at most 254 characters, no whitespace |
 | `invite_capped` | 429 | `invitePerson`: this app has made 500 invite calls today — the limit is temporary; write to hello@gemmein.com to raise it. `err.resetAt` says when the window ends |
-| `invalid_source` | 400 | `purchase` / `subscription` asked for by hand — refused; those come from Stripe's signed webhook, and another provider's payment grants through a relay |
+| `invalid_source` | 400 | `purchase` / `subscription` asked for by hand — refused; those come from Stripe's signed webhook, and another provider's payment grants through an automation |
 | `invalid_entitlement` | 400 | Not a valid `access:<slug>` key — or drop the key and pass the plan's or product's own NAME, which the gate resolves for you |
 | `unknown_plan` | 400 | No plan or product by that name — the owner adds it via your AI (or in app.gemmein.json). (Checkout's `unknown_plan` is a **404**; the gate's is a **400** — it is a bad argument to a write, not a missing resource) |
 | `grant_not_found` | 404 | Not this person's grant, in this app and environment — re-read `holdings` |
@@ -1940,10 +1954,10 @@ type Grant = {
 
 ---
 
-## Relays — `relays.<name>` in app.gemmein.json
+## Automations — `relays.<name>` in app.gemmein.json
 
-Gemmein runs relays: it receives the event, maps the fields, authorises,
-and carries out the action. A relay is one trigger — a
+Gemmein runs automations: it receives the event, maps the fields, authorises,
+and carries out the action. An automation is one trigger — a
 provider's webhook arriving, a clock, a record changing, your app calling it
 by name — and one to ten of Gemmein's **own** verbs, run in order: write a
 record, grant or revoke access, email the person, call your URL, charge the
@@ -1955,7 +1969,7 @@ dashboard, which creates and edits it too, pauses, resumes, rotates and
 deletes it, and shows where it came from ("from file, applied <when>" /
 "edited here <when>"), its receiver URL, its secrets (shown once), every
 event with each action's result, and a replay button. The one SDK method
-is `g.relays.call` (an `app_call` relay, below); everything else is
+is `g.relays.call` (an `app_call` automation, below); everything else is
 app.gemmein.json and the dashboard.
 
 ### The three jobs
@@ -1965,11 +1979,11 @@ action costs credits → `app_call` + `spend_credits`. Your server does paid wor
 → a pipeline. Custom logic → (later) `run_function`.**
 
 1. **React — nothing is charged.** An event (`receiver`, `data_change`,
-   `schedule`, `credits_low`, `run_started`) runs the relay; its actions are
+   `schedule`, `credits_low`, `run_started`) runs the automation; its actions are
    Gemmein's verbs, or `call_url` — a signed notice to your server.
 2. **Charge for an action.** The user's action costs credits (book a class,
-   unlock, post). The app calls a relay by name with `g.relays.call` BEFORE
-   anything is written; the relay's first action, `spend_credits`, takes the
+   unlock, post). The app calls an automation by name with `g.relays.call` BEFORE
+   anything is written; the automation's first action, `spend_credits`, takes the
    CALLER's own credits — or refuses with 402 `credits_exhausted` so nothing
    else runs — then its other actions run. If what the charge pays for (the
    first write) fails, the charge is refunded once; once it is done the charge
@@ -1979,17 +1993,17 @@ action costs credits → `app_call` + `spend_credits`. Your server does paid wor
    provider `external`. Gemmein holds the price, your server works and reports
    units through `/complete`, and it is settled never above the hold. **If your
    server charges for the work, make it a pipeline, not `call_url`** —
-   `call_url` moves no credits. **A relay can start a paid job too**
+   `call_url` moves no credits. **An automation can start a paid job too**
    (`start_run`): a payment, a record or a clock starts one for the event's
    person.
 
-Custom logic no verb expresses will be a `run_function` step inside a relay
-(not built yet); until then it runs on your own server. In every job the relay
+Custom logic no verb expresses will be a `run_function` step inside an automation
+(not built yet); until then it runs on your own server. In every job the automation
 is the secure boundary: who may call it, money keyed so a retry never charges
 twice, every run on the audit trail, and a charge put back when the run does
 not finish.
 Stripe stays built in; any provider that signs its webhooks — GoCardless, Paddle,
-Lemon Squeezy among them — drives access the same way through a relay, and the
+Lemon Squeezy among them — drives access the same way through an automation, and the
 founder keeps their provider. Receivers verify by STANDARD (the signature
 recipe, Stripe's format, Standard Webhooks, a shared token), never by a
 provider list. This chapter is the full depth; `llms.txt` carries
@@ -1997,7 +2011,7 @@ the card, the worked example and one pointer here.
 
 ### The definition
 
-A relay is a `trigger` (exactly one) and `actions` (run in order). The file reference — every key, value and limit — is the file's published JSON Schema (its address: the guide, llms.txt). Unknown fields are refused **by name**, one sentence per problem
+An automation is a `trigger` (exactly one) and `actions` (run in order). The file reference — every key, value and limit — is the file's published JSON Schema (its address: the guide, llms.txt). Unknown fields are refused **by name**, one sentence per problem
 (`invalid_definition`). A trigger's `kind` cannot change after creation —
 delete and create instead.
 
@@ -2016,7 +2030,7 @@ delete and create instead.
 
 | `verify.scheme` | what is checked |
 |---|---|
-| `signature` (the signature recipe) | the signature over the signed text — by default the raw body, or `<timestamp>.<body>` when a timestamp is named, inside the window; any one signature in the header matching is enough. A recipe whose text is not the raw body (`{params}`, `{token}`) accepts each signature once. Example recipes for GitHub, GoCardless, Lemon Squeezy, Shopify, Paddle, Slack, Intercom, Square, Twilio, Mailgun, SendGrid and Discord: llms.txt (its Relays section), each proven against the sender's own published spec |
+| `signature` (the signature recipe) | the signature over the signed text — by default the raw body, or `<timestamp>.<body>` when a timestamp is named, inside the window; any one signature in the header matching is enough. A recipe whose text is not the raw body (`{params}`, `{token}`) accepts each signature once. Example recipes for GitHub, GoCardless, Lemon Squeezy, Shopify, Paddle, Slack, Intercom, Square, Twilio, Mailgun, SendGrid and Discord: llms.txt (its Automations section), each proven against the sender's own published spec |
 | `stripe` | the `stripe-signature` header (`t=`/`v1=`), 5-minute window |
 | `svix` | `svix-id` / `svix-timestamp` / `svix-signature`, 5-minute window |
 | `shared_token` | the token matches in either place — a query token travels in URLs, prefer the header. The body is not signed: see **Unsigned events** below |
@@ -2051,32 +2065,33 @@ event's content: a `signature` recipe whose `signedPayload` ends in
 inside the recipe's window: "within 5 minutes", or "at any time" with no
 timestamp) and `shared_token` (the same token on every call — whoever
 captures it can send any number of fake events, at any time). By default
-such a relay only runs `write_record` and `call_url`. Every other action —
+such an automation only runs `write_record` and `call_url`. Every other action —
 `grant_access`, `grant_credits`, `grant_plan`, `fulfil_product`,
 `start_run`, `revoke_access`, `revoke_plan`, `refund_product`,
 `email_person`, and any action added later — and a `map` that names
 `person_email` (it creates people; `person_id` and `person_token` never
 do) are refused `invalid_definition`, teaching the fix, everywhere
 (dashboard, `npx gemmein check`/`apply`, the API, the MCP's
-`read {what: "plan"}`, Promote and its dry run). A record a relay writes never
+`read {what: "plan"}`, Promote and its dry run). A record an automation writes never
 fires a `data_change` (the loop guard), so `write_record` cannot be turned
 into a grant. The safer pattern: `call_url` to your function, which checks
 the event with the sender's own API and writes a record with your secret
-key; a `data_change` relay on that collection acts.
+key; a `data_change` automation on that addressed or admin_write collection acts.
 
-The founder's opt-in, relay by relay, is `"trigger": { …,
+The founder's opt-in, automation by automation, is `"trigger": { …,
 "trustUnsignedEvents": true }`. An AI never sets it without asking the
 human, in plain words. With it on: the save answers a one-line warning
-(the CLI's `check`/`apply` print it once), the relay's page shows it
+(the CLI's `check`/`apply` print it once), the automation's page shows it
 beside the setting, Logs records `trustUnsignedEvents` before → after with
 who did it, Promote carries it with the warning in its dry run, and the
-relay's sentence reads "(trusts unsigned events)". A save that widens what a
+automation's sentence reads "(trusts unsigned events)". A save that widens what a
 captured call buys (a longer tolerance, no timestamp, a move to
 `shared_token`) warns again; Logs records `forgeryWindow` before → after.
-The opt-in is refused on a sender that signs the event. A stored relay that
+With `shared_token` it adds: never call a granting hook from your pages.
+The opt-in is refused on a sender that signs the event. A stored automation that
 breaks the rule refuses every event (401 `bad_signature`) and raises the
 Problem `relay_unsigned_event`; an event that arrived unsigned never acts
-after a change to its relay (it ends dead, "nothing ran"), and replaying it
+after a change to its automation (it ends dead, "nothing ran"), and replaying it
 answers 409 `unsigned_event`. `{params}` (Twilio) signs every field and is
 not covered.
 
@@ -2096,7 +2111,7 @@ not covered.
   deduplicates within the same UTC day. `event_type` is what `when` usually
   reads. `person_email` names the person: created-or-fetched through the same
   invite as `invitePerson` (same daily cap, shown as invited until first sign-in,
-  audited with the relay as the actor). Optional `paid_at` names the
+  audited with the automation as the actor). Optional `paid_at` names the
   provider's payment-time field (unix seconds, milliseconds or ISO): a person
   who deleted their account comes back as a new customer only on a payment
   dated after the deletion; without it, a payment for a deleted address
@@ -2113,21 +2128,21 @@ not covered.
 
 | code | status | meaning |
 |---|---|---|
-| `unknown_receiver` | 404 | no receiver relay with this name on this app — a deleted one no longer receives, a paused one still does |
-| `bad_signature` | 401 | the signature did not verify against this receiver's secret — check the secret and the header the scheme expects (also every event of a stored relay that breaks the unsigned-events rule, or whose HMAC recipe holds a public key — each with its founder Problem) |
+| `unknown_receiver` | 404 | no receiver automation with this name on this app — a deleted one no longer receives, a paused one still does |
+| `bad_signature` | 401 | the signature did not verify against this receiver's secret — check the secret and the header the scheme expects (also every event of a stored automation that breaks the unsigned-events rule, or whose HMAC recipe holds a public key — each with its founder Problem) |
 | `too_many_signatures` | 400 | the header lists more than 8 signatures |
-| `scheme_renamed` | 401 | a stored definition still names `hmac_sha256_header` — it is `signature` now; save the relay again |
+| `scheme_renamed` | 401 | a stored definition still names `hmac_sha256_header` — it is `signature` now; save the automation again |
 | `body_too_large` | 413 | over 256 KB |
 | `invalid_json` | 400 | the body is not JSON |
 | `receiver_capped` | 429 | more than 120 verified events in a minute for this app; `resetAt` says when. Unverified traffic never spends this budget |
 | `not_recorded` | 503 | the event could not be stored — nothing ran; send it again |
 
 The URL names no environment: the secret decides which environment's
-relay receives, so development and production may share a name, each
-with its own secret. Renaming a relay renames its URL.
+automation receives, so development and production may share a name, each
+with its own secret. Renaming an automation renames its URL.
 
 **`schedule`** — `{ "kind": "schedule", "every": "1d", "at": "09:00" }`.
-One tick per period; a relay created mid-period first fires next
+One tick per period; an automation created mid-period first fires next
 period; after a gap the most recent missed period runs late and older missed
 periods land as dead rows you can replay.
 
@@ -2137,8 +2152,8 @@ spend, a refund's clawback, an expiry, a reservation for a run — and never
 for a rise, so a person who tops up and runs low again fires again. The
 person is the event's person; the payload's `event` is `{ balance, before,
 below }`, so templates read `{{event.balance}}`. The same relay, the same crossing: one row
-(`low:<personId>:<ledger row>`). A `grant_credits` action on this trigger
-refills the person every time they run low — a loop by design; mean it.
+(`low:<personId>:<ledger row>`). A grant on this trigger is refused (see
+**Actions**).
 
 **`run_started`** — `{ "kind": "run_started", "tool": "poster" }`. React-only:
 fires once when a person starts
@@ -2146,51 +2161,51 @@ a run on **any** tool — every one, or the one `tool` names — whatever its
 provider; a run submits itself, so this trigger no longer gates on
 provider `external` or requires a hand-off action beside it. The person is
 the run's person; the payload's `event` carries the run, so templates read
-`{{event.run.id}}` and `{{event.run.tool}}`. One row per run per relay,
-ever (`run:<runId>`). Person actions ride it freely — `email_person`
+`{{event.run.id}}` and `{{event.run.tool}}`. One row per run per automation,
+ever (`run:<runId>`). Person actions ride it — `email_person`
 ("your poster is on its way"), or `start_run` to chain the next tool for
-the same person. See **Runs → A pipeline** for how a `provider:
+the same person; a grant is refused (see **Actions**). See **Runs → A pipeline** for how a `provider:
 "external"` tool's run actually reaches your URL — never through this
 trigger.
 
 **`app_call`** — `{ "kind": "app_call", "who": "signed_in", "perMinute": 30 }`.
-Your app calls the relay by name —
+Your app calls the automation by name —
 `g.relays.call(name, input?, { key? })`, `POST /relays/<name>/call
 { input?, key? }` with the public key and the person's session — and the relay
 runs while it waits: **the charge and what it pays for run once, while the
-caller waits; follow-ups after them retry on the relay ladder, from the relay
+caller waits; follow-ups after them retry on the automation ladder, from the automation
 as it stood at the call.** The call is written down (`app_call_runs`, with a
 lease) before the charge: if Gemmein's process stops in between, a recovery
 pass refunds it once (nothing paid for was written) or lets the charge stand
 (it was). The caller is the signed-in person from the session,
-never a field in the body; they are the event's person, and a record the relay
+never a field in the body; they are the event's person, and a record the automation
 writes for them (outside addressed and direct collections) is theirs — erased
 with them. `{{event.input.<path>}}` reads what the app sent (16 KB at most; the
 whole body 32 KB). `who: "anyone"` needs no session and has no caller: no
-action that acts on a person, no `spend_credits`. An `app_call` relay never
+action that acts on a person, no `spend_credits`. An `app_call` automation never
 grants or takes what a person holds (access, plans, products, credits granted)
 — the one money action is `spend_credits`. `key` (≤ 200) makes a retry answer
 the SAME run (`deduped: true`) — one run, one charge — and belongs to the
-person who sent it; on an `anyone` relay it must be random (≥ 16 characters,
+person who sent it; on an `anyone` automation it must be random (≥ 16 characters,
 8 different). Limits, all checked before anything is written or charged: each
-person 30 calls a minute per relay (`perMinute` lowers it); the app, across its
-relays, Development 60 a minute and 2,000 a day, Live 1,200 a minute and
+person 30 calls a minute per automation (`perMinute` lowers it); the app, across its
+automations, Development 60 a minute and 2,000 a day, Live 1,200 a minute and
 200,000 a day, callers who are not signed in a quarter of each.
 
 | answer | when |
 |---|---|
 | 200 `{ ok, spent?, balance?, records?: [{ collection, id }], deduped?, followUps?, run: { id } }` | what the charge paid for is done; `spent`/`balance` when it charges; `followUps: "retrying" \| "failed"` when a follow-up after it did not finish (the charge stands) |
-| 401 `session_required` | a `signed_in` relay with no session |
+| 401 `session_required` | a `signed_in` automation with no session |
 | 402 `credits_exhausted` (+ `balance`) | the caller has too few credits — nothing after the charge ran |
 | 403 `scope_denied` | a secret key — your server uses the `/server` routes |
-| 404 `not_callable` | no relay of that name whose trigger is `app_call` |
+| 404 `not_callable` | no automation of that name whose trigger is `app_call` |
 | 202 `call_in_progress` (+ `retryAfter`) | this key's call is still working (the retry waited up to 8 s) — ask again with the SAME key |
 | 409 `call_not_finished` (+ `previous`, `refunded` or `refundPending`) | this key's call ended charging nothing, or was refunded — send a new key |
 | 413 `input_too_large` | the app call's input over 16 KB, or the body over 32 KB |
 | 400 `invalid_key` · `invalid_body` | the key is not text ≤ 200 (or not random on `anyone`); the body is not a JSON object |
 | 429 `too_many_calls` · `daily_cap` | a person's minute, the app's minute or the app's day |
 | 500 `relay_failed` (+ `refunded: { credits, balance }`, or `refundPending: { credits }`) | what the charge paid for failed; the charge came back (or is being retried until it lands) |
-| 503 `relay_paused` | the relay is paused |
+| 503 `relay_paused` | the automation is paused |
 
 | Surface | Signature | Returns |
 |---------|-----------|---------|
@@ -2203,31 +2218,61 @@ relays, Development 60 a minute and 2,000 a day, Live 1,200 a minute and
 **`data_change`** — `{ "kind": "data_change", "collection": "bookings", "on": ["created"], "where": { "status": "won" } }`.
 Fires for writes from your
 app, the dashboard's editor and Stripe receipts, at most once per write per
-relay; never for the runner's own writes (the loop guard) and never for
+automation; never for the runner's own writes (the loop guard) and never for
 an account erasure. A `call_url` that writes back through the SDK does fire —
 a loop through your host is yours to avoid. A definition change applies within
 5 s. The person is the record's owner, else its recipient; an app-owned record
 has none and person actions on it record `skipped`. **Authorisation law:** a
 `where` on a field the signed-in user can write is a self-service grant —
-authorise on fields they cannot set, or from a receiver.
+authorise on fields they cannot set, or from a receiver. A grant here is
+refused when a person can write the collection (see **Actions**).
 
 ### Actions
 
 | type | notes |
 |---|---|
-| `write_record` | keyed per event so a retry never duplicates; written exactly as your app writes it (plain-text and file laws apply); `to: "person"` addresses it to the event's person and is required on addressed and direct collections; the record is app-owned — except on an `app_call` relay, where a record outside addressed and direct collections belongs to the caller |
+| `write_record` | keyed per event so a retry never duplicates; written exactly as your app writes it (plain-text and file laws apply); `to: "person"` addresses it to the event's person and is required on addressed and direct collections; the record is app-owned — except on an `app_call` automation, where a record outside addressed and direct collections belongs to the caller |
 | `grant_access` | source `relay`, the seventh grant source; skipped when this event already granted |
-| `grant_credits` | adds to the person's credit balance as a promotional grant — free, the first to burn — once per event (a replay finds its own row); with `expiresInDays` what is left dies that many days after it lands; with `ref` the grant lands once per PERSON + ref, forever — a "first bonus" lands once for each person however many events, relays or months later land one; without `ref` it is once-per-event only; the ledger line reads "relay: <reason>"; it only adds — the one spend is `spend_credits`, on an `app_call` relay |
-| `spend_credits` | **only on an `app_call` relay and only as its first action** (refused at save otherwise). Takes `amount` of the CALLER's own credits through the same path, floor and ledger as `POST /server/people/:id/credits/spend` — the free plan's allowance lands first, the ledger line reads the reason, one `credits_spend` Logs row names the relay. Too few → 402 `credits_exhausted` with the balance, and nothing after it runs. Keyed event + type + target, so the same call never charges twice; one per relay. It must pay for something: the first later action that creates or grants (on an app_call relay, a `write_record`) — refused at save without one. If that paid-for action fails the charge comes back once (`spend_refund`, "refunded: <relay> didn't finish"; a `credits_refund` Logs row); once it has succeeded the charge STANDS and every later action is a follow-up, retried on the relay ladder and never refunding ("charged; follow-up failed: <action>" on the run and in Logs if it ends dead) — and when that write fails, the answer says `refundPending` and Gemmein retries it (1 min, 5 min, 30 min, 2 h, then every 6 h) until it lands, exactly once. An app call's run is never replayed (409 `not_replayable`); a run with no live caller stops here (`no_caller`) |
+| `grant_credits` | adds to the person's credit balance as a promotional grant — free, the first to burn — once per event (a replay finds its own row); with `expiresInDays` what is left dies that many days after it lands; with `ref` the grant lands once per PERSON + ref, forever — a "first bonus" lands once for each person however many events, automations or months later land one; without `ref` it is once-per-event only; the ledger line reads "relay: <reason>"; it only adds — the one spend is `spend_credits`, on an `app_call` automation |
+| `spend_credits` | **only on an `app_call` automation and only as its first action** (refused at save otherwise). Takes `amount` of the CALLER's own credits through the same path, floor and ledger as `POST /server/people/:id/credits/spend` — the free plan's allowance lands first, the ledger line reads the reason, one `credits_spend` Logs row names the automation. Too few → 402 `credits_exhausted` with the balance, and nothing after it runs. Keyed event + type + target, so the same call never charges twice; one per automation. It must pay for something: the first later action that creates or grants (on an app_call automation, a `write_record`) — refused at save without one. If that paid-for action fails the charge comes back once (`spend_refund`, "refunded: <relay> didn't finish"; a `credits_refund` Logs row); once it has succeeded the charge STANDS and every later action is a follow-up, retried on the automation ladder and never refunding ("charged; follow-up failed: <action>" on the run and in Logs if it ends dead) — and when that write fails, the answer says `refundPending` and Gemmein retries it (1 min, 5 min, 30 min, 2 h, then every 6 h) until it lands, exactly once. An app call's run is never replayed (409 `not_replayable`); a run with no live caller stops here (`no_caller`) |
 | `revoke_access` | ends every live grant of that entitlement the person holds; skipped when none |
-| `fulfil_product` | grants the product's key and credits to the event's person and writes the receipt, exactly as a Stripe purchase does; idempotent on `ref` (an absent `ref` → `rly:<eventId>`; a `ref` you wrote that names nothing on the event is refused, never replaced); a ref must be the provider's unique payment identifier; a ref already used by another purchase is refused and audited; the product's road must be this relay. The relay road binds by name: renaming or deleting the relay stops fulfilment until a relay with that name exists again; the product card shows it. |
-| `refund_product` | takes back what `fulfil_product` under the same `ref` granted; `refund_product` may run from any relay in the environment; it refunds only a purchase a relay fulfilled, for the event's person and the product it names; idempotent on `ref` |
-| `grant_plan` | writes the event's person's subscription on that plan — active, no Stripe customer id, stamped `rly:<eventId>` — grants the plan's key sourced on the subscription row (`sub:<id>`) and writes the commercial row under `ref`, exactly the steps a Stripe invoice takes; idempotent on `ref` (an absent `ref` → `rly:<eventId>`; a `ref` you wrote that names nothing on the event is refused, never replaced; a ref already used by another payment is refused and audited); a renewal is a new `ref` and keeps the plan active; the plan's road must be this relay (`relay_missing` at save time otherwise). One active plan per person: a grant of another plan is a switch. Active until `revoke_plan` — no lapse timer |
-| `revoke_plan` | ends the person's relay-granted subscription on that plan: they land on the default plan and the key `grant_plan` gave is revoked (by-hand and purchase grants stay); may run from any relay in the environment; never ends a Stripe-billed subscription — that is Stripe's to end, and the event's result says so |
+| `fulfil_product` | grants the product's key and credits to the event's person and writes the receipt, exactly as a Stripe purchase does; idempotent on `ref` (an absent `ref` → `rly:<eventId>`; a `ref` you wrote that names nothing on the event is refused, never replaced); a ref must be the provider's unique payment identifier; a ref already used by another purchase is refused and audited; the product's road must be this automation. The automation road binds by name: renaming or deleting the automation stops fulfilment until an automation with that name exists again; the product card shows it. |
+| `refund_product` | takes back what `fulfil_product` under the same `ref` granted; `refund_product` may run from any automation in the environment; it refunds only a purchase an automation fulfilled, for the event's person and the product it names; idempotent on `ref` |
+| `grant_plan` | writes the event's person's subscription on that plan — active, no Stripe customer id, stamped `rly:<eventId>` — grants the plan's key sourced on the subscription row (`sub:<id>`) and writes the commercial row under `ref`, exactly the steps a Stripe invoice takes; idempotent on `ref` (an absent `ref` → `rly:<eventId>`; a `ref` you wrote that names nothing on the event is refused, never replaced; a ref already used by another payment is refused and audited); a renewal is a new `ref` and keeps the plan active; the plan's road must be this automation (`relay_missing` at save time otherwise). One active plan per person: a grant of another plan is a switch. Active until `revoke_plan` — no lapse timer |
+| `revoke_plan` | ends the person's relay-granted subscription on that plan: they land on the default plan and the key `grant_plan` gave is revoked (by-hand and purchase grants stay); may run from any automation in the environment; never ends a Stripe-billed subscription — that is Stripe's to end, and the event's result says so |
 | `email_person` | rides `notify()`'s caps (200 per app per hour, 5 event sends per person per day) and the owner's sends switch; deduped per event; and rides `notify()`'s sender law — it goes only from your verified sender domain, wearing that domain's account word (`kind` only sets the cap class), and until one is verified this action alone is refused `sender_domain_required` and the event's result says so. Nothing is sent via Gemmein |
 | `call_url` | https only, no template in the URL, no IP literal, never a gemmein.com host, no credentials in the URL |
 | `run_function` | runs your hosted function (Development build, Edge) with the CALLER's own rights — an app call's person, taken from the stored run — plus the reach your human approved (`read`/`write` collections, `credits: "spend_caller"`, outside `hosts`); on an app call its answer is `output`. It may be what `spend_credits` pays for only when it writes a record (else `paid_for_nothing_written`, refunded); once it has written, the charge stands. Each secret is bound to its hosts when your human sets it — saving the function never widens that. Go-live and promote carry a secret's NAME and binding, never its value: a Live function waits paused (`live_secrets_not_set`) until your human sets each Live value — the dashboard's Live secrets entry, or `npx gemmein change set secret --function <fn> --secret <NAME> --host <host> --live` from stdin, ticked in their browser (with the code). In Development too, the hosts are ticked in the browser — a command line's `--host` values are suggestions shown unticked, never bound by themselves |
-| `start_run` | starts a run on `tool` for the EVENT's person — the same run `POST /ai/run/<tool>` starts, called on their behalf: credits held from THEM, never the relay. Not a hand-off — the run submits itself, on whatever provider the tool names (see **Runs**). A relay can start a paid job too: this is a tool — a pipeline included — starting for that person with nobody pressing a button: a saved record, a payment, a clock, a webhook or a call from your app fires it. A refusal from the run (`unknown_tool`, `tool_disabled`, `entitlement_required`, `invalid_inputs`, `credits_exhausted`, …) is a definition-level fact, recorded on the event and never retried on the ladder |
+| `start_run` | starts a run on `tool` for the EVENT's person — the same run `POST /ai/run/<tool>` starts, called on their behalf: credits held from THEM, never the automation. Not a hand-off — the run submits itself, on whatever provider the tool names (see **Runs**). An automation can start a paid job too: this is a tool — a pipeline included — starting for that person with nobody pressing a button: a saved record, a payment, a clock, a webhook or a call from your app fires it. A refusal from the run (`unknown_tool`, `tool_disabled`, `entitlement_required`, `invalid_inputs`, `credits_exhausted`, …) is a definition-level fact, recorded on the event and never retried on the ladder |
+
+**A grant nobody paid for is refused.** An action that grants
+(`grant_access`, `grant_credits`, `grant_plan`, `fulfil_product`) is refused
+at save — `npx gemmein check`/`apply`, the dashboard, the API and Promote —
+on a trigger the receiving person can set off alone: `app_call`,
+`credits_low`, `run_started`, an `openField`, and a `data_change` on a
+collection a person can write (private, shared, community, direct) or
+whose open field can set it off (`changed.field` is an open field). It
+stands on a collection no app session writes (addressed, admin_write,
+public_read, app_only) or when `changed.field` is one of its
+`lockedFields`; `where` and `published` alone are not enough. An automation
+saved before a later change made it member-fireable stays saved and flagged
+(read app, Home, the apply answer) and stops running, every action, until
+its trigger is changed: each stopped run is dead with the reason, and
+Errors shows `relay_self_grant`. Promote doesn't carry it. With `shared_token` and `trustUnsignedEvents`: "A token
+your app's own pages send is known to every member — never call a granting
+hook from your pages; call it from the provider or your server."
+
+**A record is only as safe as what can write it.** Unlock paid things with
+the engine's own grants (plans, products, credits), from a payment or a
+field only you can set. A record your pages read as "paid" is only as safe
+as what can write it: a `write_record` a member can set off alone, into a
+collection or field they can't write themselves, is saved with a warning
+(the save answer, check, read app) when its target looks paid — a
+`lockedFields` field, a collection a plan unlocks, or a name like tier,
+plan, unlock or trial: "<who> can set this off, and it writes
+<collection>.<field>, which they can't write themselves. Fine for logs and
+notices; not for anything your app treats as paid." It never refuses or
+stops a run.
 
 **The `call_url` contract.** Gemmein POSTs JSON:
 
@@ -2244,7 +2289,7 @@ authorise on fields they cannot set, or from a receiver.
 
 Headers: `content-type: application/json`, `user-agent: Gemmein-Relays/1`,
 `X-Gemmein-Signature: t=<unix seconds>,v1=<hex>` where `v1` is the HMAC-SHA256
-of `<t>.<body>` with the relay's signing secret (`asig_…`, shown once at
+of `<t>.<body>` with the automation's signing secret (`asig_…`, shown once at
 create, rotatable). Verify over the raw body, in constant time. 2xx is done; a
 redirect is a failure and is never followed; 10 s timeout; the status and the
 first 4 KB of the answer are kept on the event. **Not idempotent on Gemmein's
@@ -2265,7 +2310,7 @@ Egress refusals arrive as the action's error, naming the rule: `https_only`,
 
 Superseded: a tool on provider
 `external` is no longer a relay-carried hand-off — the run submits itself,
-straight to the tool's own URL, no relay row involved. The hand-off body,
+straight to the tool's own URL, no automation row involved. The hand-off body,
 the `/complete` · `/fail` · `/progress` calls and the `g.pipelines.handle`
 helper are documented once, in **Runs → A pipeline**, above.
 
@@ -2298,44 +2343,44 @@ their own earlier work and record `skipped` — `call_url` POSTs again. Events
 are kept 30 days after they finish (done, dead or failed — queued and running
 ones are never removed), then deleted, nightly in the cloud and by `gemmein check`'s own sweep. A recipe whose signed text is not the raw body (`{params}`,
 `{token}`) accepts each signature once — the event is keyed by the signed
-text — and a deleted relay's single-use records stay 24 hours after the
-delete, so a relay re-made under its name refuses a used signature. Dedupe
+text — and a deleted automation's single-use records stay 24 hours after the
+delete, so an automation re-made under its name refuses a used signature. Dedupe
 lives on the event rows: for a sender that signs no timestamp (GitHub,
 Intercom, Square, Twilio) a call captured more than 30 days ago could run
-once more. A paused relay still records receiver events and record
+once more. A paused automation still records receiver events and record
 changes (they wait for resume); schedule ticks during a pause are not
 recorded. Every run is one audit row with per-action before→after; every grant,
-email and record a relay makes is attributed to the relay by name.
+email and record an automation makes is attributed to the automation by name.
 
 ### Console codes
 
 | code | status | meaning |
 |---|---|---|
 | `invalid_definition` | 400 | one sentence naming the field, why, and what to do |
-| `relay_capped` | 400 | 150 relays in this environment — delete one, or fold two into one |
-| `name_taken` | 409 | a relay with this name exists in this environment |
+| `relay_capped` | 400 | 150 automations in this environment — delete one, or fold two into one |
+| `name_taken` | 409 | an automation with this name exists in this environment |
 | `version_conflict` | 409 | the definition moved since it was read — re-read and reapply |
 | `not_replayable` | 409 | replay applies to a dead, failed or done event; a queued or running one is already on its way |
-| `unsigned_event` | 409 | the event arrived unsigned and the relay now acts without `trustUnsignedEvents` — replaying it would act on content nobody verified |
-| `duplicate_grant_target` | 400 | two grant or take actions on one target in one relay — merge them |
-| `trigger_kind_fixed` | 400 | a trigger's kind cannot change once created — create a new relay |
+| `unsigned_event` | 409 | the event arrived unsigned and the automation now acts without `trustUnsignedEvents` — replaying it would act on content nobody verified |
+| `duplicate_grant_target` | 400 | two grant or take actions on one target in one automation — merge them |
+| `trigger_kind_fixed` | 400 | a trigger's kind cannot change once created — create a new automation |
 | `unknown_environment` | 400 | the environment does not belong to this app |
-| `not_found` | 404 | no relay or event with this id in this app and environment |
+| `not_found` | 404 | no automation or event with this id in this app and environment |
 
-**Current limits:** 150 relays per environment, 10 actions each, 120
+**Current limits:** 150 automations per environment, 10 actions each, 120
 events per minute, 32 KB stored per event (a larger body is truncated with a
 flag; `mapped` survives), events kept 30 days after they finish. Limits are raised on request:
 hello@gemmein.com.
 
-**Apply and promote.** `npx gemmein apply` carries app.gemmein.json's relays to the cloud app's
+**Apply and promote.** `npx gemmein apply` carries app.gemmein.json's automations to the cloud app's
 Development environment with the collections — contract, never data; the
-cloud mints its own secrets. Live never gets a relay this way: a new,
-changed or removed relay reaches it only through go-live (the first time)
+cloud mints its own secrets. Live never gets an automation this way: a new,
+changed or removed automation reaches it only through go-live (the first time)
 or `npx gemmein promote`, each its own line of the one plan your human
-approves in the browser. Removing a relay is the file plus
+approves in the browser. Removing an automation is the file plus
 `npx gemmein apply --remove "relays.<name>"` for Development, then the
-next promote for Live — there is no separate delete command. Every relay says where its definition came from —
-from file, or edited in the dashboard — and when. A relay's name is fixed
+next promote for Live — there is no separate delete command. Every automation says where its definition came from —
+from file, or edited in the dashboard — and when. An automation's name is fixed
 once created: the receiver URL is built from it, so a rename is refused
 (`invalid_definition`) — create the new one, delete the old in the
 dashboard once the provider has moved.

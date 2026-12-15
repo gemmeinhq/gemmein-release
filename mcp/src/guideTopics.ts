@@ -66,7 +66,7 @@ export const RULES: Record<string, { lead: string; contract: string; rightFor: s
 );
 
 export const RULES_FOOTER =
-  "Cross-cutting law: collections are created by the app owner in their dashboard, never by the SDK. " +
+  "Cross-cutting law: collections are created by app.gemmein.json's collections section (`npx gemmein apply` writes them to Development) or in the owner's dashboard, never by the client SDK. " +
   "There is NO team/group/workspace scope and no per-user visibility inside a rule beyond followers-only and circles (below) — if the app needs that shape, stop and tell your human it isn't supported yet (never approximate it by client-side filtering a shared collection). " +
   "Record fields always live under record.data; ownerUserId/version/published are server-derived and top-level. " +
   "Counting and 'by this person' are list() options, not workarounds: list({ count: true }) adds `total` (exact to 10,000, else `totalAtLeast: 10000` — show '10,000+') under the reader's own scope; list({ author: 'me' | userId }) narrows to one person's records on shared, community, public_read and direct (403 author_not_visible on private, addressed, admin_write — never filter ownerUserId in where, it is refused). Ask for the count only where a number is shown; never page through every record to count. " +
