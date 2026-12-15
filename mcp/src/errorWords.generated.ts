@@ -574,7 +574,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "409",
    "kind": "show_message",
-   "happened": "Deleting a collection that still has active records. `npx gemmein apply --remove collections.<name>` removes the collection; its records can't be read again. The records don't have to be deleted first."
+   "happened": "Deleting a collection that still has active records, without its record count confirmed, or with a count it no longer holds. `npx gemmein apply --remove collections.<name> --confirm-records <count>` (the connector: \"remove\" and \"confirmRecords\") removes the collection with its records; they can't be read again. The records don't have to be deleted first."
   }
  ],
  "config_app_required": [
@@ -1137,7 +1137,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "—",
    "kind": "developer_fault",
-   "happened": "The function's own code threw. The run record and `relay_runs_read` carry its message, which is the function's, not Gemmein's."
+   "happened": "The function's own code threw. The run record and `read {what: \"relay_runs\"}` (`npx gemmein read relay_runs`) carry its message, which is the function's, not Gemmein's."
   }
  ],
  "function_timeout": [
@@ -2410,7 +2410,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "409",
    "kind": "developer_fault",
-   "happened": "This code is answered in more than one place; the response's own message says which. One case: `npx gemmein apply`'s plan would let more people see or write existing records on a collection."
+   "happened": "This code is answered in more than one place; the response's own message says which. One case: `npx gemmein apply`'s plan would widen what is allowed: more people could see or write existing records on a collection, or an AI provider's key could be used for more models or for raw calls."
   }
  ],
  "loosen_not_planned": [
@@ -3415,7 +3415,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "status": "400",
    "kind": "developer_fault",
    "happened": "Gemmein was asked to make the secret for a relay whose sender always makes its own: Stripe's format (paste its `whsec_…`), or an `ed25519` or `ecdsa-p256-sha256` recipe (paste the sender's public key).",
-   "do": "Paste it on the relay's page (Relays), or pipe it to `npx gemmein change set_signing_secret relay --name <name>`."
+   "do": "Paste it on the automation's page (Automations → <name>), or pipe it to `npx gemmein change set_signing_secret relay --name <name>`."
   }
  ],
  "provider_unavailable": [
@@ -3587,7 +3587,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "404",
    "kind": "treat_as_absent",
-   "happened": "No relay run with that id in Live. `relay_runs_read` with env live lists them."
+   "happened": "No relay run with that id in Live. `read {what: \"relay_runs\", env: \"live\"}` (`npx gemmein read relay_runs --live`) lists them."
   }
  ],
  "relay_failed": [
@@ -3597,12 +3597,20 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "happened": "`g.relays.call`: what the charge paid for failed (the collection was removed, the write was refused). The credits came back once; the answer carries `refunded: { credits, balance }`, or `refundPending` while Gemmein retries the refund until it lands. It is also the alert a relay raises when an event ends dead."
   }
  ],
+ "relay_grant_refused": [
+  {
+   "status": "409",
+   "kind": "show_message",
+   "happened": "`g.relays.call`: the automation gives access, a plan, credits or a product to whoever calls it, so it doesn't run and nothing was charged. A permanent refusal: calling again answers the same.",
+   "do": "Your human must: Change the automation's trigger: give paid access from a payment automation, from a change to a field members can't set (lockedFields), or from a collection no member writes (addressed, admin_write) — tell them, then call again."
+  }
+ ],
  "relay_key_as_secret": [
   {
    "status": "—",
    "kind": "show_message",
    "happened": "A relay that checks a shared secret holds a public key, so every event is refused: \"this relay's stored value is a public key; paste the sender's signing secret\".",
-   "do": "Paste the sender's signing secret on the relay's page."
+   "do": "Paste the sender's signing secret on the automation's page (Automations → <name>)."
   }
  ],
  "relay_missing": [
@@ -3617,7 +3625,15 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "status": "503",
    "kind": "retry",
    "happened": "`g.relays.call`: the relay is paused, so nothing was charged.",
-   "do": "Resume it on the Relays page, or try again later."
+   "do": "Resume it on the Automations page, or try again later."
+  }
+ ],
+ "relay_self_grant": [
+  {
+   "status": "—",
+   "kind": "show_message",
+   "happened": "An automation gives access, a plan, credits or a product on a trigger a member can set off alone, so it stops running, every action and not only the grant, until its trigger changes: \"Automation <name> stops running until you change its trigger: <who> could set it off and get <what> free.\"",
+   "do": "Your human must: Change its trigger: give paid access from a payment automation, from a change to a field members can't set (lockedFields), or from a collection no member writes (addressed, admin_write) — tell them, then call again."
   }
  ],
  "relay_unsigned_event": [
@@ -3640,7 +3656,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "—",
    "kind": "show_message",
-   "happened": "A Development app passed 120 immediate relay runs in an hour (300 across your account); the rest run within minutes, none dropped."
+   "happened": "A Development app passed 120 immediate automation runs in an hour (300 across your account); the rest run within minutes, none dropped."
   }
  ],
  "relays_held": [
@@ -4520,6 +4536,14 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "happened": "A kit command in Live. Nothing changed: Live's people are real, so approving, suspending and signing out there are done on the dashboard."
   }
  ],
+ "test_kit_ref_refused": [
+  {
+   "status": "—",
+   "kind": "show_message",
+   "happened": "A paid invoice carried the test kit's marker, but its checkout reference wasn't one Gemmein signed for that test member and item in this app's Development. Nothing was granted.",
+   "do": "Pay test payments through `change pay test_payment` or test_payment_pay."
+  }
+ ],
  "test_members_full": [
   {
    "status": "409",
@@ -4534,11 +4558,35 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "happened": "This code is answered in more than one place; the response's own message says which. One case: `pay` or `refund`: Development's Stripe key isn't a test-mode (sandbox) key, so nothing was charged or refunded. The kit never touches live money."
   }
  ],
+ "test_pay_outcome_unknown": [
+  {
+   "status": "502",
+   "kind": "temporarily_unavailable",
+   "happened": "`pay`: Stripe didn't answer, so the test payment's outcome is unknown and it may have been made. Check Payments in Logs before paying again.",
+   "do": "Read test_payments for the member before paying again."
+  }
+ ],
+ "test_pay_refused": [
+  {
+   "status": "409",
+   "kind": "show_message",
+   "happened": "`pay`: nothing was paid. The checkout link isn't the app's own Payment Link for that test member, it is a plan's free-trial link (the test kit can't prove free trials yet), Stripe refused the test payment and the message gives Stripe's reason, or Stripe left the payment unpaid and it was withdrawn. A key without the test-payment rows is never refused here: the payment link and Stripe's test card go to your human.",
+   "do": "Pay through `change pay test_payment` or test_payment_pay, which asks the app's own checkout for the member's link; when Stripe refused, fix what its reason names."
+  }
+ ],
  "test_pay_unavailable": [
   {
    "status": "501",
    "kind": "show_message",
-   "happened": "This code is answered in more than one place; the response's own message says which. One case: This server can't run test payments or refunds through Stripe."
+   "happened": "This code is answered in more than one place; the response's own message says which. One case: Nothing was paid or refunded: this server can't run test payments or refunds through Stripe, can't read the invoice a refund names, or Stripe's answer lacked a part the test payment needs (the subscription's first invoice, or the payment to confirm)."
+  }
+ ],
+ "test_refund_no_payment": [
+  {
+   "status": "409",
+   "kind": "show_message",
+   "happened": "`refund`: Stripe holds no payment on that invoice (`in_…`), so nothing was refunded.",
+   "do": "Read test_payments for the member and refund the payment it names."
   }
  ],
  "test_refund_outcome_unknown": [
@@ -4552,7 +4600,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "409",
    "kind": "show_message",
-   "happened": "This code is answered in more than one place; the response's own message says which. One case: `refund`: Stripe refused the refund; the message gives Stripe's reason. If the key lacks the refund permission, the answer is `stripe_key_permissions`, naming Charges and Refunds: Write."
+   "happened": "This code is answered in more than one place; the response's own message says which. One case: `refund`: Stripe refused the refund; the message gives Stripe's reason. If the key lacks a permission the refund needs, the answer is `stripe_key_permissions`, naming that row: Charges and Refunds: Write, or Invoices: Read for a refund by invoice (`in_…`) before Stripe's webhook has paired the invoice with its payment."
   }
  ],
  "test_session_forbidden_live": [
