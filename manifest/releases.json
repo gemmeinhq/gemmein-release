@@ -450,6 +450,16 @@
    },
    "artifactFormat": "v1",
    "notes": "A function's or an automation's own failure now reaches your app with a status it can read, your AI can call an automation as a test member, Development shows its own revenue, subscriptions and usage, and ending a plan ends that plan's unused period credits."
+  },
+  {
+   "version": "0.31.3",
+   "date": "2026-12-14",
+   "files": {
+    "gemmein.js": "c6201cb42655bb0b7b6d7dbf952c2bfd7cdcfa5844a70d9961cab6f3165107e5",
+    "llms.txt": "1faf4f83522a0d4b6f0cb524131cfe5f1b161974d893c9dcf55b28a63eac4eb5"
+   },
+   "artifactFormat": "v1",
+   "notes": "Reading revenue, subscriptions and usage with no environment named now reads Development instead of Live (a 0.31.2 behaviour reversed); Relays are renamed Automations everywhere you see them; an automation can no longer hand its own triggering member access, credits, a plan or a product, even one already running before this change; Pausing an automation now asks first; the dashboard works on a phone; and a long list of other dashboard, CLI and AI wording is sharper or fixed."
   }
  ]
 }
