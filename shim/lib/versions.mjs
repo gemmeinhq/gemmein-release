@@ -10,12 +10,12 @@
 // fails closed: the shim refuses to download anything until a real release
 // has been promoted.
 
-export const ENGINE_VERSION = "0.31.2";
+export const ENGINE_VERSION = "0.31.3";
 
 /** file name -> hex sha256 */
 export const ENGINE_FILES = {
-  "gemmein.js": "c0445e4f51ca8cc2892c002dad80718a6ad78acc0de86644771b6963ceed040e",
-  "llms.txt": "bfc6be1bbf6d3c1b05cd161b2746db80e652972f9aa606d93559376f9c1e8e3e",
+  "gemmein.js": "c6201cb42655bb0b7b6d7dbf952c2bfd7cdcfa5844a70d9961cab6f3165107e5",
+  "llms.txt": "1faf4f83522a0d4b6f0cb524131cfe5f1b161974d893c9dcf55b28a63eac4eb5",
 };
 
 export const DOWNLOAD_BASE = "https://downloads.gemmein.com/engine";
