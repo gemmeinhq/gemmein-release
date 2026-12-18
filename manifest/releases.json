@@ -460,6 +460,16 @@
    },
    "artifactFormat": "v1",
    "notes": "Reading revenue, subscriptions and usage with no environment named now reads Development instead of Live (a 0.31.2 behaviour reversed); Relays are renamed Automations everywhere you see them; an automation can no longer hand its own triggering member access, credits, a plan or a product, even one already running before this change; Pausing an automation now asks first; the dashboard works on a phone; and a long list of other dashboard, CLI and AI wording is sharper or fixed."
+  },
+  {
+   "version": "0.31.4",
+   "date": "2026-12-18",
+   "files": {
+    "gemmein.js": "65f077bb89cd586f52e3f8bfaea41126ddbe9be5a32d5c500ed8aae031268b65",
+    "llms.txt": "67465d35ad808a4b023df4265ac8c4afd4a24758ae532b9fef38d52deaafcc4c"
+   },
+   "artifactFormat": "v1",
+   "notes": "A site publish whose page test runs out of time now goes up and answers \"Published UNTESTED\" with the reason, instead of being refused, and the test waits at most 30 seconds; site_test_no_pages and publish_budget are now temporarily_unavailable; an AI app's first apply names a new, empty \"My App\" from config.app; a type, maxLength, required or default on a listed field is dropped instead of refusing the file; a Development Payment Link returns to Development's own preview; and Live uses a verified domain only while it resolves."
   }
  ]
 }
