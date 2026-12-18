@@ -895,12 +895,13 @@ people).
 navigating — Stripe's pages refuse to be framed. Detected by
 `window.top !== window.self`. If the browser blocks the tab, show the
 resolved `url` as a link. The buyer's landing page after paying, with the
-environment's return path, is the first of: your own verified domain (while
-Gemmein hosts a published, online Live site, once that domain shows it);
-`<slug>.gemmein.dev` once the Live site has published and is online; for a
-Development Payment Link, Development's own preview (`<slug>-dev.gemmein.dev`)
-once the site has published there; otherwise Stripe's confirmation page —
-never the page that started it.
+environment's return path, is the first of: for a Live Payment Link, your own
+verified domain (while Gemmein hosts a published, online Live site, once that
+domain shows it), then `<slug>.gemmein.dev` once the Live site has published
+and is online; for a Development Payment Link, Development's own preview
+(`<slug>-dev.gemmein.dev`) once the site has published there — Development
+never lands on your own domain or `<slug>.gemmein.dev`; otherwise Stripe's
+confirmation page — never the page that started it.
 
 **Swift.** Nothing navigates: `checkout` and `buy` answer a url and the app
 opens it (`openURL`, `SFSafariViewController`). No frame, so no new-tab rule.
