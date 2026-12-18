@@ -3445,9 +3445,9 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
  ],
  "publish_budget": [
   {
-   "status": "503",
-   "kind": "retry",
-   "happened": "This code is answered in more than one place; the response's own message says which. One case: A publish has a fixed time. Checking the files took too long to also test and put up the site in it."
+   "status": "—",
+   "kind": "temporarily_unavailable",
+   "happened": "Never an answer of its own: the reason a publish went up untested when Gemmein ran out of time to test the pages. The publish answers PUBLISHED and says “Published UNTESTED” with this reason. It isn't a fault in the site."
   }
  ],
  "publish_done": [
@@ -4115,7 +4115,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "422",
    "kind": "show_message",
-   "happened": "FAILED at `test`: an uncaught JavaScript error in the draft's own files, or a page that never finishes loading, stopped the publish. The answer names the file and line and the fix; nothing was put up."
+   "happened": "FAILED at `test`: an uncaught JavaScript error in the draft's own files, a page that never finishes loading, a page that crashes the browser, or a page that keeps asking for files stopped the publish. The answer names the page, the file and line when known, and the fix; nothing was put up."
   }
  ],
  "site_test_failed_to_run": [
@@ -4128,9 +4128,9 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
  "site_test_no_pages": [
   {
    "status": "503",
-   "kind": "developer_fault",
-   "happened": "The test ran out of time before a page loaded, so nothing was tested. A publish answers `publish_budget`.",
-   "do": "Publish again."
+   "kind": "temporarily_unavailable",
+   "happened": "The test ran out of time before a page loaded, so no page was tested. A publish still goes up and says “Published UNTESTED” with this reason; `site_test` on its own answers this code. It isn't a fault in the site.",
+   "do": "Test again in a minute."
   }
  ],
  "site_test_not_found": [
