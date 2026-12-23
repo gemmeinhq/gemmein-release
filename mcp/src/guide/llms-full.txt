@@ -11,7 +11,7 @@ Read the guide in parts: ask `guide {topic: "<topic>"}` on the connector (or `np
 > app built; going live costs one flat plan for the account,
 > Launch $29, Run a business $79 or Grow $199 a month: tell your human before you build.
 
-This guide is for @gemmein/sdk 0.25.4 (Gemmein 0.31.4), updated 2026-12-18. If anything you remember differs from this file, this file is right.
+This guide is for @gemmein/sdk 0.25.4 (Gemmein 0.31.5), updated 2026-12-24. If anything you remember differs from this file, this file is right.
 
 What changed recently, and what is no longer true: `guide {topic: "changes"}` on the connector, or `npx gemmein guide changes` in a terminal.
 
@@ -48,8 +48,8 @@ the other road (the last line).
 6. Hand over for testing; prove the boundaries hold:
    `change {do: "prove", what: "app"}` (`guide {topic: "prove"}`).
 7. Go live: `promote {what: "app"}` — your human approves in the browser
-   and pays the plan. After that, every change reaches Live only by
-   `promote`, one approved plan.
+   and pays the plan. After that, Live changes by `promote`
+   or applying Live's own file, each approved.
    Before you ask for it, call `read {what: "promote_plan"}` and tell your human what will go live.
    Before the first Live ask, suggest your human set up an authenticator app
    (Settings → Security): going live and every time you send changes to Live then ask its code.
@@ -598,15 +598,18 @@ go-live. Everything else is yours.
    Live and what waits for your human after it.
 ### 5. After go-live: promote
 
-5. After go-live, changes reach Live only by PROMOTE: `npx gemmein
-   promote` (or Promote on the dashboard's Go live page, or your AI's
-   `promote {what: "app"}`). It reads app.gemmein.json against LIVE and shows ONE
+5. After go-live, changes reach Live by a promote, or by applying Live's
+   own file (`npx gemmein apply --live`; an AI: `promote {what: "app"}`
+   with plan `{ applyFile }`), each approved in the browser. A PROMOTE is
+   `npx gemmein promote` (or Promote on the dashboard's Go live page, or
+   your AI's `promote {what: "app"}`). It reads app.gemmein.json against LIVE and shows ONE
    plan — every difference a line, each carried by Live's own step or
    refused before the approval with a sentence — and asks ONE browser
    approval for the whole plan. While Development doesn't match the file
    it refuses first, naming what differs (`development_differs`): run
    `npx gemmein apply`, then promote — you promote what you built and
-   tested. New collections, CHANGES to a live collection's declared
+   tested. Live's own file is planned against Live instead, so Development
+   need not match it. New collections, CHANGES to a live collection's declared
    fields (see "How a live collection changes" under Shapes) and a live
    collection's rule each go as their own line; a rule line names who
    gains or loses access and Live's record, draft and waiting counts.
@@ -675,7 +678,9 @@ go-live. Everything else is yours.
    changes — Development already matches app.gemmein.json." and writes
    nothing. If a write drops the connection partway,
    it reports exactly what landed and what didn't (`outcome: "partial"`)
-   and says to run it again — nothing already landed is repeated.
+   and says a pull comes first: keep a copy of your edits, run
+   `npx gemmein pull --force`, put them back, then apply. Where nothing was
+   written, it says to run the same command again.
 
 ### Secrets are yours to handle
 
@@ -1531,7 +1536,7 @@ rule. The specifics:
 
 What happens if… (the CLI):
 - If a Live command can't read what its approval did (this machine's approval ended mid-wait: 401, or the cloud is unreachable) → it says "can't read the result" and names the Settings → Connections tab — never "nothing changed"; check there before running it again.
-- If `npx gemmein apply` writes part of its plan — a write drops the connection partway → it reports what landed and what didn't (`outcome: "partial"`, exit code 2) and says to run it again; nothing already landed is repeated. A secret it already minted is still saved.
+- If `npx gemmein apply` writes part of its plan — a write drops the connection partway → it reports what landed and what didn't (`outcome: "partial"`, exit code 2) and says a pull comes first: keep a copy of your edits, run `npx gemmein pull --force`, put them back, then apply; what landed is not repeated. Where nothing was written, it says to run the same command again. A secret it already minted is still saved.
 - If an automation is removed from app.gemmein.json but it's still in Development → apply's plan lists it as a planned removal; confirm it (or `--remove "relays.<name>"`) and apply takes it out (Logs row). In Live it is left; remove it on Live's Automations page.
 - If an automation carried into Live is waiting on a secret → it is paused with exactly what is missing; when your human sets that secret on the dashboard's Automations page, the pause lifts by itself and a Logs row says so. If it still waits on something (an AI tool Live lacks), `npx gemmein promote`'s one thing to do names it.
 - If promote updates a Live automation so it now needs a secret Live doesn't hold → it is paused in the same write, listed under paused, until that secret is set.
@@ -1542,7 +1547,7 @@ What happens if… (the CLI):
 - If an automation, tool or payments item was edited in the dashboard since your last pull → apply names the section that moved (a stale base marker) rather than silently overwriting it; run `npx gemmein pull` again to see the dashboard's current version, then `npx gemmein apply`.
 - If a product is dropped from app.gemmein.json's `payments.products` section → apply's plan shows it as a planned removal (confirm it, or `--remove "payments.products.<name>"`): the Payment Link is turned off and the Stripe objects archived, never deleted — the delivered file stays for whoever already bought it.
 - If a product's delivery file is outside the project, or of a type a product can't deliver → refused before anything leaves. Move the file into the project.
-- If something tries to set payments directly on Live → refused (409 `payments_live_refused`, "Payments are set in Development only. Live gets Development's plans and products through go-live (`npx gemmein promote`) and promote (`npx gemmein promote`), where Live's own Stripe key makes them — a Live price is never set directly."). Development's payments are set with `npx gemmein apply`.
+- If something tries to set payments directly on Live → refused (409 `payments_live_refused`, "Payments are set in Development, or in Live's file through its approval; a Live price is never set directly."). Development's payments are set with `npx gemmein apply`.
 - If you change a plan's or product's name in app.gemmein.json → a removal of the old one and an add of the new one; its customers do not move. Apply asks you to confirm the removal by name, and each lock that moves with it. A one-step rename of a plan marked `paid` is refused.
 - If the built site carries a secret key → `npx gemmein promote` stops before any cloud call and names the file, never printing the key. Move the key to the server.
 - If `--allow-secret-scan` is given without a reason → refused before any cloud call.
@@ -1552,7 +1557,7 @@ What happens if… (the CLI):
 - If you answer no to a new field at promote → it stays in Development (sent as `{"later": true}`), and offered again next promote.
 - If a new field on a Live collection is left unanswered → it is added blank: existing records show it empty until your app writes it. The same on every surface — the dashboard's Send, the CLI, and the AI's `promote {what: "app"}` with plan `{}`; the approval names each new field and what existing records show.
 - If Development makes a collection Live already has stricter — a field locked in "lockedFields" (a private collection's too, and a field Live already has without the lock), "publishing": "owner approves", or a "requires" paywall where Live has none → the next promote carries it to Live (the approval says "status in bookings becomes locked — only you can change it", "new posts in reviews wait until you approve them", "lessons becomes paid — only people on Pro can open it"; a paywall is linked to Live's own plan of that name, so a customer who paid keeps access). The other way too: a lock, "owner approves" or paywall only Live has is taken away by the same plan, on its own line naming who gains access, and approved with it. A lock Live can't take (Live opens that field) holds that collection back, said up front. One Logs row per collection on Live, before → after.
-- If a collection's "openFields" or "rankable" in app.gemmein.json differ from an existing Development collection → apply applies the file's value (absence clears it, same as always — the file is the whole truth) and prints one ✓ line; your human has nothing to do. "requires", "publishing" and "lockedFields" are PROTECTIVE: an explicit value — including an explicit empty one ("requires": [], "publishing": "authors publish", "lockedFields": {} or null) — applies and clears the same way, and a key the file doesn't carry means its default (no protection), so apply asks you to confirm taking it away (`--loosen "collections.<name>.<key>"`), like any loosening. Each change is a Logs row, before → after. Live changes only through promote, a collection's rule included, each change its own plan line. A RULE that differs in Development IS changed by apply (the same change the dashboard's own rule change makes); loosening it (more readers, or writes opening up) is refused until you confirm it by name, `"loosen": ["<collection>"]` (`npx gemmein apply --loosen <collection>`), the same shape `--remove` already asks for a planned deletion.
+- If a collection's "openFields" or "rankable" in app.gemmein.json differ from an existing Development collection → apply applies the file's value (absence clears it, same as always — the file is the whole truth) and prints one ✓ line; your human has nothing to do. "requires", "publishing" and "lockedFields" are PROTECTIVE: an explicit value — including an explicit empty one ("requires": [], "publishing": "authors publish", "lockedFields": {} or null) — applies and clears the same way, and a key the file doesn't carry means its default (no protection), so apply asks you to confirm taking it away (`--loosen "collections.<name>.<key>"`), like any loosening. Each change is a Logs row, before → after. Live changes by a promote, or by applying Live's own file (`npx gemmein apply --live`), a collection's rule included, each change its own plan line. A RULE that differs in Development IS changed by apply (the same change the dashboard's own rule change makes); loosening it (more readers, or writes opening up) is refused until you confirm it by name, `"loosen": ["<collection>"]` (`npx gemmein apply --loosen <collection>`), the same shape `--remove` already asks for a planned deletion.
 - If a collection carries a key the grammar doesn't know → refused by name, at `npx gemmein check` and before `npx gemmein apply` calls the cloud (400 `unknown_key`): `collections.feed: "whoCanStart" isn't a key — collections carries rule, requires, publishing, openFields, lockedFields, directInitiation, rankable, fields`. Nothing is created or changed.
 - A community, shared or direct collection must declare its fields, in Development too — an undeclared one refuses every write. A collection named in app.gemmein.json's `collections` with no `fields` counts as undeclared: every write to it answers 400 `collection_not_declared`, `npx gemmein check` fails naming it, and go-live refuses (400 `undeclared_collections`) before anything is checked or charged. Declare its fields.
 - If promote would make a field tighter → the plan shows it as its own line, applied to new writes and edits only; existing records stay exactly as they are, and your human's one approval of the plan is the answer.
@@ -2023,8 +2028,8 @@ What happens if… (the CLI):
     field with the new kind, or remove the old one first (promote removes
     it from Live), then add it back with the new kind.
   In Live, a 400 invalid_shape names the field that isn't in Live's
-  fields or doesn't fit; a new field reaches Live only through a promote
-  run, so until then send only the fields Live has. A field promoted with a DEFAULT is served to the
+  fields or doesn't fit; a new field reaches Live by a promote, or by
+  applying Live's own file (`npx gemmein apply --live`), so until then send only the fields Live has. A field promoted with a DEFAULT is served to the
   records that never wrote it: get, list, expand targets and `where`
   filters all see the default (an atomic increment counts from it too),
   and a written value wins; writing `null` clears it back to the default.
@@ -2277,7 +2282,8 @@ terminal, with the CLI's test kit (`npx gemmein approve <collection> <id>`, or `
   `npx gemmein apply` calls the cloud (invalid_publishing); a typo is refused
   the same way, never read as the default. On a collection that already
   exists in Development, apply applies app.gemmein.json's setting (one line, a Logs
-  row before → after); Live's changes only through promote. The
+  row before → after); Live's changes by a promote, or by
+  applying Live's own file (`npx gemmein apply --live`). The
   dashboard's Publishing select sets it too. An automation's data_change trigger takes
   `published: false` to tell the owner each time a post starts waiting.
 
@@ -2362,9 +2368,10 @@ terminal, with the CLI's test kit (`npx gemmein approve <collection> <id>`, or `
   PROOF OF PAYMENT: if a status, a paid flag or an approval isn't in
   `lockedFields`, assume the customer can set it to whatever they want and
   never branch money, access or fulfilment on it — check the payment's own
-  receipt (the webhook, the payment record) instead. Which rules take
-  locked fields and what a default may be: the file's schema
-  (collections → lockedFields); a field is never both open and locked
+  receipt (the webhook, the payment record) instead. lockedFields is
+  taken on private, shared, community and direct; addressed, admin_write,
+  public_read and app_only refuse it. What a default may be: the file's
+  schema (collections → lockedFields); a field is never both open and locked
   (invalid_locked_fields). `change {do: "prove", what: "app"}`
   (`npx gemmein change prove app` from a terminal) attempts the forbidden create and the
   forbidden update as a test member and FAILS in plain words if either is accepted; it also
@@ -4258,8 +4265,8 @@ long.
   a record's own edit makes, so a `changed` automation trigger on that field
   fires from it too.
   Does not: run code, transform data, or touch more than one collection; a
-  view's own definition reaches Live only by promotion (go live or a
-  promote) — apply writes Development only, and `read {what: "view"}`/`read {what: "view"}` read
+  view's own definition reaches Live by going live, by a promote, or by applying
+  Live's own file (`npx gemmein apply --live`) — a plain apply writes Development only, and `read {what: "view"}`/`read {what: "view"}` read
   either; a Live MOVE (`change {do: "act", what: "view_record"}`, `env: "live"`) still asks your human
   outright, carried out on Approve once they say yes.
   Use a view when: the founder needs a page to see and act on rows of one
@@ -4287,6 +4294,8 @@ long.
       }
 
   Every key a view takes, with its values and limits, is in the file's schema (views).
+  A view's name uses hyphens ("todays-bookings"); a collection's name uses underscores ("todays_bookings").
+  An underscore in a view name is refused (invalid_view_name).
 
   Views need a signed-in cloud project: `npx gemmein login`, then `npx
   gemmein apply`, before any of the below (`show`, `action`, `add`, `edit`, `reorder` and `delete`
@@ -4302,8 +4311,8 @@ long.
   Development (the collection and its records are
   untouched) — show and action each have a `--live` form that reads or
   acts on the Live app, approved by your human in their browser; delete has
-  no Live form, since a view reaches Live only by promotion, which never
-  removes one, by anyone. The owner's dashboard (the Views room) opens,
+  no `--live` form: a view leaves Live by a promote, or by applying Live's
+  own file without it (`npx gemmein apply --live`). The owner's dashboard (the Views room) opens,
   acts on (add/edit/reorder/publish too, each on Development AND Live —
   the founder's own press is itself the approval there, no browser ask
   needed) and deletes a view the same way; a view's own RECIPE — every
@@ -5944,6 +5953,9 @@ session stays signed in).
   row). Running the same refund again (same member, payment and amount)
   within 24 hours returns the first refund, never a second one — the CLI
   says "Already refunded"; after 24 hours the same command is a new refund.
+- …a refund names an invoice (`in_…`) Stripe holds no payment on →
+  `409 test_refund_no_payment`: nothing was refunded; read `test_payments`
+  for the member and refund the payment it names.
 - …the webhook never arrives → pay and refund say so after two minutes;
   nothing is granted until it does — check Payments for the Stripe
   connection.
@@ -6470,8 +6482,9 @@ on the Live site.
 
 Going live copies the app's Development into Live, where real customers
 use it: `npx gemmein promote` before the first go-live, or Go live in the
-dashboard; both do the same thing. After it, changes reach Live only by
-promote (`guide {topic: "start", name: "5-after-go-live-promote"}`).
+dashboard; both do the same thing. After it, changes reach Live by a
+promote, or by applying Live's own file (`npx gemmein apply --live`), each
+approved in the browser (`guide {topic: "start", name: "5-after-go-live-promote"}`).
 
 ### What going live needs
 
@@ -6642,7 +6655,7 @@ documents, PKCE). Two addresses, the same calls:
 
 - https://api.gemmein.com/mcp/core — the five tools (read, change, apply,
   promote, guide). Give this address to every AI app but ChatGPT.
-- https://api.gemmein.com/mcp — ChatGPT's app: one tool per action (105 tools), named
+- https://api.gemmein.com/mcp — ChatGPT's app: one tool per action (106 tools), named
   thing first (`records_read`, `record_update`, `domain_add`,
   `app_promote`), each taking exactly that action's fields. A call there is
   the same request as on the five and gets the same answer.
@@ -6726,8 +6739,9 @@ field: `guide {topic: "read"}`, `"change"`, `"apply"`, `"promote"`.
   `read {what: "plan"}` first. A removal lands only when `remove` names it.
   Nothing reaches Live without `promote`.
   Development moved since the read: refused, naming the section — read it
-  again, then apply. A partial apply names what landed and what is left;
-  sending the same file again finishes it. One call carries up to 1 MB.
+  again, then apply. A partial apply names what landed and what is left:
+  read the file again, put your edits back and apply; what landed is not
+  repeated. One call carries up to 1 MB.
   Builders with a project (Lovable, Bolt, v0, Replit) keep app.gemmein.json
   in the project; chats with no files read it and apply it back.
 - `read {what: "plan"}` — the plan a file would make, and its refusals,
