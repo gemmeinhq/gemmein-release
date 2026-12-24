@@ -280,13 +280,13 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "status": "409",
    "kind": "developer_fault",
    "happened": "A real apply (`npx gemmein apply`, the connector's `apply`) landed some sections, then a later section's own check refused it outright; the message names what landed, what failed and what was not attempted. Nothing already landed is repeated.",
-   "do": "Fix the named refusal's own cause, then apply the same file again."
+   "do": "Fix the named refusal's own cause. In Development, pull again, put the edits back, then apply. On Live, `npx gemmein apply --live` sends the same file again; an AI reads Live's file again first."
   },
   {
    "status": "502",
    "kind": "retry",
    "happened": "A real apply landed some sections, then one of the `/manage/*` calls `apply` makes for a later section could not be reached (the nested failure carries `door_unreachable`), answered with a server error (`door_failed`, or that call's own code) or was rate-limited; the message names what landed, what failed and what was not attempted. Nothing already landed is repeated.",
-   "do": "Try applying the same file again."
+   "do": "Wait a moment. In Development, pull again, put the edits back, then apply. On Live, `npx gemmein apply --live` sends the same file again; an AI reads Live's file again first."
   }
  ],
  "approval_key": [
@@ -830,7 +830,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "status": "502",
    "kind": "retry",
    "happened": "A call inside a real apply threw instead of answering: a timeout or a connection failure. On the rule check an apply makes before its first write, it is the answer itself, at 502 with nothing applied (the call named in `failed`). On one of the `/manage/*` calls `apply` makes in sequence after that, it is nested in `apply_partial`'s own `failed.code`, always carried at that response's 502.",
-   "do": "Try applying the same file again."
+   "do": "Wait a moment. In Development, pull again, put the edits back, then apply. On Live, `npx gemmein apply --live` sends the same file again; an AI reads Live's file again first."
   }
  ],
  "draft_not_found": [
@@ -2053,7 +2053,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "400",
    "kind": "developer_fault",
-   "happened": "A function secret was bound to hosts outside what was declared: a secret only goes to the hosts named for it. The message names them."
+   "happened": "A function secret's hosts were refused and nothing was stored: hosts outside what was declared (a secret only goes to the hosts named for it; the message names them), no host list sent with Copy to Live, or hosts Development doesn't send the secret to, or no host at all (the message says which)."
   }
  ],
  "invalid_secret_key": [
@@ -2322,15 +2322,15 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "409",
    "kind": "show_message",
-   "happened": "Live changed after this promote was planned (a dashboard edit, another promote, or a count a line states); the message names what moved. The whole plan is refused and nothing was carried."
+   "happened": "Live changed after this promote was planned (a dashboard edit, another promote, or a count a line states); the message names what moved. Before the carry-out, the whole plan is refused and nothing was carried. During an apply to Live, one automation is refused this way when a website it calls is off on Live and its approval didn't allow it: the answer is apply_partial, which names what landed before it."
   }
  ],
  "live_functions_read_only": [
   {
    "status": "403",
    "kind": "developer_fault",
-   "happened": "Functions are saved, changed and removed in Development; Live gets them through promote, with your approval.",
-   "do": "Change it in Development, then promote."
+   "happened": "Functions are saved, changed and removed in Development; Live gets them by a promote, or by applying Live's own file (`npx gemmein apply --live`), each with your approval.",
+   "do": "Change it in Development, then promote, or change Live's own file and apply it to Live."
   }
  ],
  "live_grant_separate": [
@@ -3099,7 +3099,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "409",
    "kind": "developer_fault",
-   "happened": "Payments are set in Development only: applying app.gemmein.json's `payments` section with `npx gemmein apply` never changes Live's payments. Going live and promoting copy Development's payments into Live."
+   "happened": "Payments are set in Development, or in Live's file through its approval; a Live price is never set directly."
   }
  ],
  "payments_not_configured": [
@@ -3251,6 +3251,14 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "status": "400",
    "kind": "developer_fault",
    "happened": "This code is answered in more than one place; the response's own message says which. One case: A Live approval request states no plan: the exact body it will send."
+  }
+ ],
+ "plan_too_long": [
+  {
+   "status": "409",
+   "kind": "show_message",
+   "happened": "Applying app.gemmein.json to Live: the change has more lines than one approval can hold. Nothing was asked for and nothing changed.",
+   "do": "Send it to Live in smaller parts."
   }
  ],
  "plan_unconfirmed": [
@@ -3869,6 +3877,14 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "happened": "A function's Live secret is bound to the host(s) your human ticks in their own browser, in the approval Gemmein opens — never typed or chosen by the CLI or an AI directly. Nothing was stored by the call that got this refusal; stage the value (piped from stdin, never on the command line) and open that approval with `npx gemmein change set secret --function <function> --secret <SECRET> --host <host>`."
   }
  ],
+ "secret_hosts_outside_reach": [
+  {
+   "status": "400",
+   "kind": "show_message",
+   "happened": "Using Development's value for a Live secret: the websites Development sends it to aren't among those Live's function reaches, or the approval named a wider one. Nothing was stored.",
+   "do": "Type the secret's value for Live on the function's page in the dashboard."
+  }
+ ],
  "secret_key_expired": [
   {
    "status": "403",
@@ -3915,6 +3931,14 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "happened": "The function sent a secret to a host the secret isn't bound to; the call was refused."
   }
  ],
+ "secret_not_in_development": [
+  {
+   "status": "404",
+   "kind": "show_message",
+   "happened": "Using Development's value for a Live secret: Development holds no value for it. Nothing was stored.",
+   "do": "Type the secret's value for Live on the function's page in the dashboard."
+  }
+ ],
  "secret_not_staged": [
   {
    "status": "409",
@@ -3944,6 +3968,14 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "kind": "show_message",
    "happened": "Going live couldn't finish reading one of your verified domains for secret keys within its 15 s budget, and there's no CLI scan on record to fall back on.",
    "do": "Run `npx gemmein check` in the project, or confirm in the dashboard that no secret key ships in the site (the confirmation is logged), then go live again."
+  }
+ ],
+ "secret_unreadable": [
+  {
+   "status": "409",
+   "kind": "show_message",
+   "happened": "Using Development's value for a Live secret: Development's value can't be read here. Nothing was stored.",
+   "do": "Type the secret's value for Live on the function's page in the dashboard."
   }
  ],
  "secure_store_unavailable": [
@@ -4424,6 +4456,14 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "status": "409",
    "kind": "show_message",
    "happened": "Stripe refused the change; the message gives Stripe's reason. Nothing was changed in Gemmein."
+  }
+ ],
+ "stripe_secret_typed": [
+  {
+   "status": "400",
+   "kind": "show_message",
+   "happened": "Using Development's value for a Live secret whose name or value is a Stripe key: Stripe keys are always typed for Live. Nothing was stored.",
+   "do": "Type the secret's value for Live on the function's page in the dashboard."
   }
  ],
  "stripe_terms_url_missing": [
@@ -5066,12 +5106,12 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "400",
    "kind": "developer_fault",
-   "happened": "This code is answered in more than one place; the response's own message says which. One case: Something was written straight into Live that reaches Live only through a promote: a `community`, `shared` or `direct` collection, or a Live setting the file declares (where the app lives, the email switches, Google sign-in). It reaches Live that way."
+   "happened": "This code is answered in more than one place; the response's own message says which. One case: Something was written straight into Live that reaches Live by a promote, or by applying Live's own file (`npx gemmein apply --live`): a `community`, `shared` or `direct` collection, or a Live setting the file declares (where the app lives, the email switches, Google sign-in). It reaches Live that way."
   },
   {
    "status": "409",
    "kind": "developer_fault",
-   "happened": "This code is answered in more than one place; the response's own message says which. One case: A Live request asked for a change that only a promote carries: removing a collection, a relay, an AI tool or an email template, or changing where the app lives, the email switches or Google sign-in. Nothing was asked."
+   "happened": "This code is answered in more than one place; the response's own message says which. One case: A Live request asked on its own for a change that goes by a promote, or by applying Live's own file (`npx gemmein apply --live`): removing a collection, a relay, an AI tool or an email template, or changing where the app lives, the email switches or Google sign-in. Nothing was asked."
   }
  ],
  "user_suspended": [

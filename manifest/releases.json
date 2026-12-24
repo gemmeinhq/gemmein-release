@@ -470,6 +470,16 @@
    },
    "artifactFormat": "v1",
    "notes": "A site publish whose page test runs out of time now goes up and answers \"Published UNTESTED\" with the reason, instead of being refused, and the test waits at most 30 seconds; site_test_no_pages and publish_budget are now temporarily_unavailable; an AI app's first apply names a new, empty \"My App\" from config.app; a type, maxLength, required or default on a listed field is dropped instead of refusing the file; a Development Payment Link returns to Development's own preview; and Live uses a verified domain only while it resolves."
+  },
+  {
+   "version": "0.31.5",
+   "date": "2026-12-24",
+   "files": {
+    "gemmein.js": "c2e49fd6a031412e2be0b668b2fe33c3a1a7c84ce69296212441ee5fe709c5cd",
+    "llms.txt": "682846d0be89aa0eb51dffe9ce198688f331bfb65e2ba80fb71e44c6e3ccbe1e"
+   },
+   "artifactFormat": "v1",
+   "notes": "`npx gemmein apply --live` applies app.gemmein.json to Live after the founder approves the named changes; a file pulled from Live no longer goes to Development until someone says so; a plan or product removed from Live's file stops selling and the people who have it keep it; connecting Stripe to Live leaves a stopped item stopped; Development's file can't remove a website Live is still set up to call; Development can be made to match Live; and a partly landed apply and common refusals now name the step that works, and invalid JSON names its line and column."
   }
  ]
 }
