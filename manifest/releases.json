@@ -480,6 +480,16 @@
    },
    "artifactFormat": "v1",
    "notes": "`npx gemmein apply --live` applies app.gemmein.json to Live after the founder approves the named changes; a file pulled from Live no longer goes to Development until someone says so; a plan or product removed from Live's file stops selling and the people who have it keep it; connecting Stripe to Live leaves a stopped item stopped; Development's file can't remove a website Live is still set up to call; Development can be made to match Live; and a partly landed apply and common refusals now name the step that works, and invalid JSON names its line and column."
+  },
+  {
+   "version": "0.31.6",
+   "date": "2026-12-26",
+   "files": {
+    "gemmein.js": "97e233e39f1233d3ddea8f26a7f1a06689d8870f649e16c7535ba032e6d94687",
+    "llms.txt": "189a8e50f7f7eb4dd6004cc768d3179749c531ba5ef9601e1c097891b8107155"
+   },
+   "artifactFormat": "v1",
+   "notes": "Promote is gone for a live app: Live changes by its own file, `npx gemmein@latest pull --live` then `npx gemmein@latest apply --live`, and the first go-live is as it was; any AI app can read Live's file, edit it and send it back for approval; the terminal no longer says 0 changes landed when it can't know, and an unconfirmed payments save on Live says to check Payments first; \"default\": false or \"paid\": false on a plan is the same as leaving it out; an approval for Live says more of what will change; a secret goes only where the file names it; and a refund never gives credits to someone who owes some."
   }
  ]
 }
