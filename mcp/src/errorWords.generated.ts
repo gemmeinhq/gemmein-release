@@ -91,7 +91,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "status": "409",
    "kind": "already_taken",
    "happened": "A Live approval was asked for `go_live` on an app that is already live — refused before any approval link is made.",
-   "do": "Carry the changes from Development with `npx gemmein promote` instead."
+   "do": "Change Live with its own file instead: `npx gemmein pull --live`, then `npx gemmein apply --live`."
   }
  ],
  "already_offline": [
@@ -186,7 +186,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "403",
    "kind": "show_message",
-   "happened": "This code is answered in more than one place; the response's own message says which. One case: This act needs the code from your authenticator app (6 digits, a new one every 30 seconds), or a recovery code: every Live change to how the business runs (going live and every promote, a domain, keys, a Live relay or AI tool, the Live site, deleting the app, your Gemmein plan and billing), on the dashboard or approving it for an AI, plus turning the app code off and signing out your other devices. A change to one customer never asks it."
+   "happened": "This code is answered in more than one place; the response's own message says which. One case: This act needs the code from your authenticator app (6 digits, a new one every 30 seconds), or a recovery code: every Live change to how the business runs (going live and every apply to Live, a domain, keys, a Live relay or AI tool, the Live site, deleting the app, your Gemmein plan and billing), on the dashboard or approving it for an AI, plus turning the app code off and signing out your other devices. A change to one customer never asks it."
   }
  ],
  "app_code_sign_in_expired": [
@@ -286,7 +286,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "status": "502",
    "kind": "retry",
    "happened": "A real apply landed some sections, then one of the `/manage/*` calls `apply` makes for a later section could not be reached (the nested failure carries `door_unreachable`), answered with a server error (`door_failed`, or that call's own code) or was rate-limited; the message names what landed, what failed and what was not attempted. Nothing already landed is repeated.",
-   "do": "Wait a moment. In Development, pull again, put the edits back, then apply. On Live, `npx gemmein apply --live` sends the same file again; an AI reads Live's file again first."
+   "do": "Wait a moment. In Development, pull again, put the edits back, then apply. On Live, `npx gemmein apply --live` sends the same file again; an AI reads Live's file again first. When payments was the step that couldn't be confirmed, check Payments on the dashboard (Live) before that."
   }
  ],
  "approval_key": [
@@ -469,8 +469,8 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "409",
    "kind": "show_message",
-   "happened": "Promoting: an item changed in Development since you reviewed it; the message names it.",
-   "do": "Review again, then promote."
+   "happened": "Going live: an item changed in Development since it was reviewed; the message names it.",
+   "do": "Ask to go live again."
   }
  ],
  "checking_with_stripe": [
@@ -595,7 +595,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "400",
    "kind": "show_message",
-   "happened": "A rule change that lets more people see or write a collection's existing records goes through only with the loosening confirmed. On Live, promote shows it as its own plan line, and your approval of the plan confirms it.",
+   "happened": "A rule change that lets more people see or write a collection's existing records goes through only with the loosening confirmed. On Live, the plan shows it, and your approval of the plan confirms it.",
    "do": "Run `npx gemmein apply --loosen \"collections.<name>\"`, or run apply in a terminal and answer yes."
   }
  ],
@@ -749,15 +749,15 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "409",
    "kind": "show_message",
-   "happened": "Promoting: Development changed since you reviewed it."
+   "happened": "Going live: Development changed since you reviewed it."
   }
  ],
  "development_differs": [
   {
    "status": "409",
    "kind": "show_message",
-   "happened": "A promote (`npx gemmein promote`) carries to Live only what Development already holds, and this app.gemmein.json differs from Development; the message names what differs. Nothing was planned or carried.",
-   "do": "Run `npx gemmein apply`, then promote again."
+   "happened": "Answered to a promote, which is gone for an app that is already live: the file differed from what Development held. Nothing was changed.",
+   "do": "Change Live with its own file: `npx gemmein pull --live`, then `npx gemmein apply --live`."
   }
  ],
  "development_only": [
@@ -784,7 +784,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "503",
    "kind": "temporarily_unavailable",
-   "happened": "Going live or promoting: Gemmein couldn't read your Development just now. Nothing was changed."
+   "happened": "Going live: Gemmein couldn't read your Development just now. Nothing was changed."
   }
  ],
  "device_not_found": [
@@ -830,7 +830,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "status": "502",
    "kind": "retry",
    "happened": "A call inside a real apply threw instead of answering: a timeout or a connection failure. On the rule check an apply makes before its first write, it is the answer itself, at 502 with nothing applied (the call named in `failed`). On one of the `/manage/*` calls `apply` makes in sequence after that, it is nested in `apply_partial`'s own `failed.code`, always carried at that response's 502.",
-   "do": "Wait a moment. In Development, pull again, put the edits back, then apply. On Live, `npx gemmein apply --live` sends the same file again; an AI reads Live's file again first."
+   "do": "Wait a moment. In Development, pull again, put the edits back, then apply. On Live, `npx gemmein apply --live` sends the same file again; an AI reads Live's file again first. When payments was the step that couldn't be confirmed, check Payments on the dashboard (Live) before that."
   }
  ],
  "draft_not_found": [
@@ -1020,7 +1020,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "400",
    "kind": "developer_fault",
-   "happened": "Promoting: a live field changed kind in Development. A live field never changes kind: add a new field with the new kind, or remove the old one from the collection's file first (promote removes it from Live), then add it back with the new kind."
+   "happened": "A field changed kind in Live's file. A field on Live never changes kind, and one taken out stays retired there under its name with its old kind: add a new field with the new kind, under a new name. In Development an apply changes the kind."
   }
  ],
  "file_is_public": [
@@ -1108,8 +1108,8 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "409",
    "kind": "developer_fault",
-   "happened": "Promoting: a function the file no longer declares is still run by a relay that stays on Live; the message names the relay. Nothing was carried to Live.",
-   "do": "Remove the run_function step from that relay in app.gemmein.json (or keep the function), apply, then promote again."
+   "happened": "Answered to a promote, which is gone for an app that is already live: a function the file no longer declared was still run by an automation on Live. An apply to Live refuses the same thing. Its code is `use_promotion`, and its message names the function and the automation that still runs it. No promote is needed: change Live's file.",
+   "do": "Remove the run_function step from that automation in Live's file (or keep the function), then apply it to Live."
   }
  ],
  "function_not_found": [
@@ -1166,7 +1166,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "409",
    "kind": "show_message",
-   "happened": "This code is answered in more than one place; the response's own message says which. One case: Promoting: a collection or AI tool in Live is unlocked by a plan or product Live doesn't have and this promote won't add; the message names each one."
+   "happened": "This code is answered in more than one place; the response's own message says which. One case: Going live: a collection or AI tool is unlocked by a plan or product Live wouldn't have; the message names each one."
   }
  ],
  "go_live_blocked": [
@@ -1651,7 +1651,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "400",
    "kind": "developer_fault",
-   "happened": "Promoting: a decision for a new field is missing or isn't one Gemmein knows; the message names the field."
+   "happened": "A decision for a new field is missing or isn't one Gemmein knows; the message names the field."
   }
  ],
  "invalid_fields": [
@@ -1884,7 +1884,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "400",
    "kind": "developer_fault",
-   "happened": "This code is answered in more than one place; the response's own message says which. One case: Payments in `app.gemmein.json`, or Live's plans when going live or promoting, would be refused; the message names the plan and the fix."
+   "happened": "This code is answered in more than one place; the response's own message says which. One case: Payments in `app.gemmein.json`, or Live's plans when going live or applying to Live, would be refused; the message names the plan and the fix."
   }
  ],
  "invalid_precondition": [
@@ -1905,7 +1905,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "400",
    "kind": "developer_fault",
-   "happened": "This code is answered in more than one place; the response's own message says which. One case: Payments in `app.gemmein.json`, or Live's products when going live or promoting, would be refused; the message names the product and the fix."
+   "happened": "This code is answered in more than one place; the response's own message says which. One case: Payments in `app.gemmein.json`, or Live's products when going live or applying to Live, would be refused; the message names the product and the fix."
   }
  ],
  "invalid_provider": [
@@ -2082,7 +2082,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "400",
    "kind": "developer_fault",
-   "happened": "This code is answered in more than one place; the response's own message says which. One case: The live collection has no field with this name. A new field reaches the live collection when the owner goes live again and approves it (one answer per field). This also covers a file field given the wrong kind (a document where the field takes an image, or the reverse), and the message names which."
+   "happened": "This code is answered in more than one place; the response's own message says which. One case: The live collection has no field with this name. A new field reaches the live collection when Live's own file declares it and the owner approves applying that file to Live (`npx gemmein apply --live`). This also covers a file field given the wrong kind (a document where the field takes an image, or the reverse), and the message names which."
   }
  ],
  "invalid_show_time": [
@@ -2322,15 +2322,15 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "409",
    "kind": "show_message",
-   "happened": "Live changed after this promote was planned (a dashboard edit, another promote, or a count a line states); the message names what moved. Before the carry-out, the whole plan is refused and nothing was carried. During an apply to Live, one automation is refused this way when a website it calls is off on Live and its approval didn't allow it: the answer is apply_partial, which names what landed before it."
+   "happened": "Live changed after its file was read or its plan was approved (a dashboard edit, another apply, or a count a line states); the message names what moved. Before the carry-out, the whole plan is refused and nothing was carried. During an apply to Live, one automation is refused this way when a website it calls is off on Live and its approval didn't allow it: the answer is apply_partial, which names what landed before it."
   }
  ],
  "live_functions_read_only": [
   {
    "status": "403",
    "kind": "developer_fault",
-   "happened": "Functions are saved, changed and removed in Development; Live gets them by a promote, or by applying Live's own file (`npx gemmein apply --live`), each with your approval.",
-   "do": "Change it in Development, then promote, or change Live's own file and apply it to Live."
+   "happened": "Functions are saved, changed and removed in Development; Live's change by applying Live's own file (`npx gemmein apply --live`), with your approval.",
+   "do": "Change it in Live's own file, then apply that to Live."
   }
  ],
  "live_grant_separate": [
@@ -2366,7 +2366,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "402",
    "kind": "temporarily_unavailable",
-   "happened": "This code is answered in more than one place; the response's own message says which. One case: Going live or a promote while Live is paused (`npx gemmein promote`, Promote on the Go live page). The message is the founder's sentence; `npx gemmein promote` says it before asking for any approval, and the preview of what would go still answers."
+   "happened": "This code is answered in more than one place; the response's own message says which. One case: Going live or an apply to Live while Live is paused. The message is the founder's sentence. `npx gemmein promote` and an apply to Live say it before any approval is asked for, and the preview of what would go still answers."
   }
  ],
  "live_read_required": [
@@ -2380,7 +2380,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "—",
    "kind": "show_message",
-   "happened": "A function promoted to Live is paused until every secret it needs is set in Live too. An app's call through the relay answers 503.",
+   "happened": "A function on Live is paused until every secret it needs is set in Live too. An app's call through the relay answers 503.",
    "do": "Set its secrets in Live with `npx gemmein change set secret --live`."
   }
  ],
@@ -2594,8 +2594,8 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "409",
    "kind": "show_message",
-   "happened": "Promoting would leave Live with no paid plan; the message names the plan.",
-   "do": "Mark another plan `paid` under payments.plans in app.gemmein.json, apply, then promote again."
+   "happened": "Going live would leave Live with no paid plan; the message names the plan.",
+   "do": "Mark another plan `paid` under payments.plans in app.gemmein.json, apply, then go live again."
   }
  ],
  "no_person": [
@@ -2716,7 +2716,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "—",
    "kind": "show_message",
-   "happened": "One line of a promote's plan that stays behind: the plan says why before you approve it (a condition you can change, named in the line), or, nested in `promote_partial`, a line not reached because an earlier step stopped the promote.",
+   "happened": "One line of a go-live's plan that stays behind: the plan says why before you approve it (a condition you can change, named in the line), or a line not reached because an earlier step stopped it. An apply to Live is refused with this code too, when a field's name can't be used, a collection is full, or one change has to reach Live before another; the message says which.",
    "do": "Read the line's own sentence."
   }
  ],
@@ -2765,12 +2765,12 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "409",
    "kind": "show_message",
-   "happened": "This code is answered in more than one place; the response's own message says which. One case: Promoting before the app has gone live."
+   "happened": "This code is answered in more than one place; the response's own message says which. One case: Asking for a change to Live before the app has gone live."
   },
   {
    "status": "409",
    "kind": "show_message",
-   "happened": "This code is answered in more than one place; the response's own message says which. One case: The app isn't live yet, so Live has nothing to promote or sync to and no Live keys to make."
+   "happened": "This code is answered in more than one place; the response's own message says which. One case: The app isn't live yet, so Live has nothing to change and no keys to make."
   }
  ],
  "not_moderated": [
@@ -2908,8 +2908,8 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "409",
    "kind": "show_message",
-   "happened": "Promoting: a field changed in Development since the list was shown; the message shows it then and now.",
-   "do": "Run promote again to see the current shape."
+   "happened": "Going live: a field changed in Development since the list was shown; the message shows it then and now.",
+   "do": "Ask to go live again."
   }
  ],
  "op_failed": [
@@ -3085,7 +3085,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "409",
    "kind": "show_message",
-   "happened": "Promoting: Live's payments changed since you looked."
+   "happened": "Live's payments changed since you looked."
   }
  ],
  "payments_closed": [
@@ -3129,7 +3129,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "status": "503",
    "kind": "temporarily_unavailable",
    "happened": "Gemmein couldn't confirm the payments save.",
-   "do": "Read payments again (`npx gemmein read file --section payments`) to see what was saved."
+   "do": "In Development, read payments again (`npx gemmein read file --section payments`) to see what was saved. On Live, check Payments on the dashboard before anything is sent again."
   }
  ],
  "payments_unreadable": [
@@ -3371,21 +3371,21 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "502",
    "kind": "retry",
-   "happened": "A promote carried some of its lines to Live, then one step on Live failed or didn't answer; `carried` and `notCarried` name every line, and `failed` names the one that stopped it. Nothing carried is repeated.",
-   "do": "Run `npx gemmein promote` again: it plans only what is left."
+   "happened": "A promote from before 0.31.6 stopped part-way: one step on Live failed or didn't answer. `carried` and `notCarried` name every line. A promote is gone for an app that is already live.",
+   "do": "Read Live's file with `npx gemmein pull --live`, add what was not carried, then `npx gemmein apply --live`."
   },
   {
    "status": "409",
    "kind": "show_message",
-   "happened": "A promote carried some of its lines to Live, then Live refused one; `failed` names that line with its own code and reason.",
-   "do": "Change what the reason names, then run `npx gemmein promote` again: it plans only what is left."
+   "happened": "A promote from before 0.31.6 stopped part-way: Live refused one line, and `failed` names it with its own code and reason. A promote is gone for an app that is already live.",
+   "do": "Read Live's file with `npx gemmein pull --live`, change what the reason names, add what was not carried, then `npx gemmein apply --live`."
   }
  ],
  "protected_account": [
   {
    "status": "403",
    "kind": "show_message",
-   "happened": "This code is answered in more than one place; the response's own message says which. One case: This account is protected: it can't be deleted, and promote doesn't run on its apps; retrying cannot help."
+   "happened": "This code is answered in more than one place; the response's own message says which. One case: This account is protected: it can't be deleted, and nothing is applied to Live on its apps; retrying cannot help."
   }
  ],
  "prove_needs_test_members": [
@@ -3544,6 +3544,22 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "status": "429",
    "kind": "wait_until",
    "happened": "Receiver: more than 120 verified events in a minute for this app; `resetAt` says when. Unverified traffic never spends this budget."
+  }
+ ],
+ "receiver_secret_unreadable": [
+  {
+   "status": "503",
+   "kind": "retry",
+   "happened": "Changing how an automation checks its sender: Gemmein couldn't read the automation's secret just now, so it couldn't tell whether the secret still fits. The automation was not changed.",
+   "do": "Try again in a minute."
+  }
+ ],
+ "receiver_secret_wont_open": [
+  {
+   "status": "409",
+   "kind": "show_message",
+   "happened": "Changing how an automation checks its sender: Gemmein can't open the automation's stored secret, and trying again won't open it. The automation was not changed.",
+   "do": "Paste a new secret for the automation, then try again."
   }
  ],
  "record_not_found": [
@@ -3800,8 +3816,8 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "428",
    "kind": "show_message",
-   "happened": "Promoting without naming the Development you reviewed.",
-   "do": "Update the gemmein CLI, then promote again."
+   "happened": "Going live without naming the Development you reviewed.",
+   "do": "Update the gemmein CLI, then go live again."
   }
  ],
  "rule_conflict": [
@@ -4047,7 +4063,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "409",
    "kind": "retry",
-   "happened": "Promoting: a collection's shape changed in Development since the list was shown."
+   "happened": "A collection's shape changed since the list was shown."
   }
  ],
  "share_link_changes_capped": [
@@ -4090,7 +4106,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "—",
    "kind": "temporarily_unavailable",
-   "happened": "A site promote or a Live rebuild failed. The site's own FAILED words, with the step, the file and the fix, are the reason on a failed answer from `request_read` and on the approval page."
+   "happened": "Putting a site version live, or a Live rebuild, failed. The site's own FAILED words, with the step, the file and the fix, are the reason on a failed answer from `request_read` and on the approval page."
   }
  ],
  "site_file_cap": [
@@ -4396,7 +4412,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "409",
    "kind": "show_message",
-   "happened": "This code is answered in more than one place; the response's own message says which. One case: A first plan sold through Stripe (by `npx gemmein apply`, on the Payments page, or by a promote into Live) on a key made with the five permissions for products. A key that sells plans needs two more: Customer portal and Subscriptions, both under Billing, set to Write. Nothing was changed."
+   "happened": "This code is answered in more than one place; the response's own message says which. One case: A first plan sold through Stripe (by `npx gemmein apply`, on the Payments page, or by an apply to Live) on a key made with the five permissions for products. A key that sells plans needs two more: Customer portal and Subscriptions, both under Billing, set to Write. Nothing was made in Stripe, and payments were not changed."
   }
  ],
  "stripe_key_rejected": [
@@ -4543,7 +4559,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "409",
    "kind": "developer_fault",
-   "happened": "Email templates are saved in Development."
+   "happened": "A Live email template was changed on its own. Live's email templates change with Live's own file: `npx gemmein pull --live`, change the template there, then `npx gemmein apply --live`."
   }
  ],
  "test_call_unavailable": [
@@ -5106,12 +5122,12 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "400",
    "kind": "developer_fault",
-   "happened": "This code is answered in more than one place; the response's own message says which. One case: Something was written straight into Live that reaches Live by a promote, or by applying Live's own file (`npx gemmein apply --live`): a `community`, `shared` or `direct` collection, or a Live setting the file declares (where the app lives, the email switches, Google sign-in). It reaches Live that way."
+   "happened": "This code is answered in more than one place; the response's own message says which. One case: Something was written straight into Live that changes only with Live's own file: a `community`, `shared` or `direct` collection, or a Live setting the file declares (where the app lives, the email switches, Google sign-in). Edit Live's file and apply it to Live."
   },
   {
    "status": "409",
    "kind": "developer_fault",
-   "happened": "This code is answered in more than one place; the response's own message says which. One case: A Live request asked on its own for a change that goes by a promote, or by applying Live's own file (`npx gemmein apply --live`): removing a collection, a relay, an AI tool or an email template, or changing where the app lives, the email switches or Google sign-in. Nothing was asked."
+   "happened": "A Live request asked on its own for a change that Live's own file makes: a promote (it is gone), removing a collection, a relay, an AI tool or an email template, or changing where the app lives, the email switches or Google sign-in. Nothing was asked. Edit Live's file and apply it to Live. An apply to Live answers it too when its file takes away something Live still uses, or makes a change Live can't take; so does removing a website from Development that something on Live still calls. The message then names it and what to do, and nothing was changed."
   }
  ],
  "user_suspended": [
@@ -5132,7 +5148,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "410",
    "kind": "treat_as_absent",
-   "happened": "Gemmein keeps the files of the newest 50 versions and of what is served. This version keeps its history row but not its files, so it can't be rolled back to, promoted, rebuilt or downloaded."
+   "happened": "Gemmein keeps the files of the newest 50 versions and of what is served. This version keeps its history row but not its files, so it can't be rolled back to, put live, rebuilt or downloaded."
   }
  ],
  "version_not_found": [

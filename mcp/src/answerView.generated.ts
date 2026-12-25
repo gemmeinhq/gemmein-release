@@ -211,6 +211,7 @@ export function doorNextOfWire(body: unknown): NextData | null {
   const parts = refusedPartsOfWire(body);
   return parts && oneOf(NEXT_FROM, parts.nextFrom) === "door" ? readNext(parts.next) : null;
 }
+export const refusalLine = (message: string, next: NextData): string => `${message} ${plainSentence(next)}`;
 /** The name an unknown-name refusal looked up and didn't find, read off the wire's parts, or null. */
 export function askedOfWire(body: unknown): string | null {
   const asked = refusedPartsOfWire(body)?.asked;

@@ -432,7 +432,7 @@ position: `update(id, { stock: { decrement: 1, floor: 0 } })`. `expand` throws
 on `private`/`public_read`/`admin_write` (no link shape) — join in memory there.
 `since` fixes the order (oldest change first) — pairing it with `sort` is a 400
 `invalid_since`. Deltas are at-least-once: apply by id. A field added to a
-sealed shape by a promote run may carry a **default**: records that never wrote
+sealed shape may carry a **default**: records that never wrote
 it read that value, `expand` targets and `where` see it too, and a written value
 wins (writing `null` clears it back to the default) — `search` still matches
 stored text only.
@@ -813,7 +813,7 @@ see each other again; nobody follows until they follow again · a person
 deletes their account → every follow and block naming them goes; their
 export lists who they follow and blocked and counts their followers (never
 who blocked them) · you go live → Live starts with no follows or blocks
-(promote carries collections, never people).
+(going live carries collections, never people).
 
 ## Circles — `g.circles`
 
@@ -874,7 +874,7 @@ founder removes someone (the dashboard's person page, `npx gemmein change remove
 → one Logs row on that person's page · the founder closes a circle ("Close
 circle") or ends a follow or a waiting request (`npx gemmein change close circle --circle <circle>`, the AI's `change {do: "close", what: "circle"}` / `change {do: "end", what: "follow"}`) →
 at once, nobody is told, one Logs row · you go live → Live starts with no
-circles, requests or private settings (promote carries collections, never
+circles, requests or private settings (going live carries collections, never
 people).
 
 ## Payments — `g.subscriptions` / `g.payments`
@@ -997,9 +997,9 @@ management plane:
 | `POST /manage/payments/files/presign`, `POST /manage/payments/files/:id/confirm` | The product card's file upload (pdf, zip, epub, mp3, wav, m4a, images; up to 100 MB) — the `file:` ref goes into `deliveryFile.ref` |
 
 Live never gets payments set directly: trying to set them there answers 409
-`payments_live_refused` — Live only ever gets Development's plans and products
-through `npx gemmein promote` (the first call takes the app live; a later call
-on an already-live app promotes the change), where Live's own Stripe key
+`payments_live_refused` — going live copies Development's plans and products
+(`npx gemmein promote`), and after that Live's own file changes Live's
+(`npx gemmein apply --live`), where Live's own Stripe key
 makes the Stripe objects — a Live price is never set directly.
 `npx gemmein read file --section payments` prints the `GET`.
 
@@ -1130,8 +1130,9 @@ plan's allowance each paid period, a comp the owner gives, an AI tool call
 priced in credits. Credits are a **quantity beside access**, never access
 itself — a locked collection still asks for the entitlement, whatever the
 balance. The ledger adds at every purchase, grant and refund, subtracts at
-every spend, and never goes below zero: a spend past the balance is refused
-whole (`402 credits_exhausted`, the balance in the message), never partly.
+every spend. A spend never takes it below zero: one past the balance is refused
+whole (`402 credits_exhausted`, the balance in the message), never partly. A
+downgrade that returns money for credits already used can.
 No per-token pricing.
 
 **Grants (engine 0.12.0).** Every credit a person holds sits on a grant — a
@@ -1283,8 +1284,8 @@ the provider request in the provider's own grammar, gates it, spends the
 tool's credits, runs it and streams the answer back. A tool's price, gate
 and implementation live under `ai.tools.<name>` in app.gemmein.json (or
 are set by asking your AI), carried
-to Development by `npx gemmein apply` — Live gets it only through
-`npx gemmein promote` (the first call, or a later promote), on its own
+to Development by `npx gemmein apply` — Live gets it when the app
+goes live, and after that only with Live's own file (`npx gemmein apply --live`), on its own
 browser approval. A tool declaration carries at least `label`, `provider`
 and `credits` (its name is the key under `ai.tools`). **Unit prices (engine 0.12.0):** `credits` is the price per
 `per` units of `unit` — `"unit": "call"` (per 1, every tool that existed) or
@@ -1311,8 +1312,8 @@ schema states it; keeping more of
 a person's data is confirmed by name with `--loosen ai.tools.<name>.<key>`).
 A tool's on/off switch is set on the dashboard, not in app.gemmein.json. In
 Development, `npx gemmein pull` writes a tool that exists only in the cloud back
-into app.gemmein.json; Live is never touched by pull or apply — go-live, then
-`npx gemmein promote`, carries it there. A tool's name is fixed once created.
+into app.gemmein.json; Live is never touched by a plain pull or apply — going
+live carries it there, then `npx gemmein apply --live`. A tool's name is fixed once created.
 Removing a tool is a step-up action, like removing a key.
 
 
@@ -2073,7 +2074,7 @@ such an automation only runs `write_record` and `call_url`. Every other action �
 `person_email` (it creates people; `person_id` and `person_token` never
 do) are refused `invalid_definition`, teaching the fix, everywhere
 (dashboard, `npx gemmein check`/`apply`, the API, the MCP's
-`read {what: "plan"}`, Promote and its dry run). A record an automation writes never
+`read {what: "plan"}` and an apply to Live). A record an automation writes never
 fires a `data_change` (the loop guard), so `write_record` cannot be turned
 into a grant. The safer pattern: `call_url` to your function, which checks
 the event with the sender's own API and writes a record with your secret
@@ -2084,7 +2085,7 @@ The founder's opt-in, automation by automation, is `"trigger": { …,
 human, in plain words. With it on: the save answers a one-line warning
 (the CLI's `check`/`apply` print it once), the automation's page shows it
 beside the setting, Logs records `trustUnsignedEvents` before → after with
-who did it, Promote carries it with the warning in its dry run, and the
+who did it, going live carries it with the warning in its plan, and the
 automation's sentence reads "(trusts unsigned events)". A save that widens what a
 captured call buys (a longer tolerance, no timestamp, a move to
 `shared_token`) warns again; Logs records `forgeryWindow` before → after.
@@ -2102,7 +2103,7 @@ not covered.
   `ed25519` / `ecdsa-p256-sha256` recipe stores the sender's PUBLIC key,
   pasted — Gemmein never mints one (`provider_secret_required`), a private
   key or a non-key is `invalid_input`. Moving a recipe between a public key
-  and a secret clears the stored value in the same write (save, `gemmein check`, Promote); an HMAC recipe that holds a key anyway refuses every
+  and a secret clears the stored value in the same write (save, `gemmein apply`, an apply to Live); an HMAC recipe that holds a key anyway refuses every
   event and raises the Problem `relay_key_as_secret`.
 - **`map`** — up to 20 names, each a dotted path into the body
   (`events.0.details.customer_email`; prototype names are never followed;
@@ -2243,12 +2244,12 @@ refused when a person can write the collection (see **Actions**).
 | `revoke_plan` | ends the person's relay-granted subscription on that plan: they land on the default plan and the key `grant_plan` gave is revoked (by-hand and purchase grants stay); may run from any automation in the environment; never ends a Stripe-billed subscription — that is Stripe's to end, and the event's result says so |
 | `email_person` | rides `notify()`'s caps (200 per app per hour, 5 event sends per person per day) and the owner's sends switch; deduped per event; and rides `notify()`'s sender law — it goes only from your verified sender domain, wearing that domain's account word (`kind` only sets the cap class), and until one is verified this action alone is refused `sender_domain_required` and the event's result says so. Nothing is sent via Gemmein |
 | `call_url` | https only, no template in the URL, no IP literal, never a gemmein.com host, no credentials in the URL |
-| `run_function` | runs your hosted function (Development build, Edge) with the CALLER's own rights — an app call's person, taken from the stored run — plus the reach your human approved (`read`/`write` collections, `credits: "spend_caller"`, outside `hosts`); on an app call its answer is `output`. It may be what `spend_credits` pays for only when it writes a record (else `paid_for_nothing_written`, refunded); once it has written, the charge stands. Each secret is bound to its hosts when your human sets it — saving the function never widens that. Go-live and promote carry a secret's NAME and binding, never its value: a Live function waits paused (`live_secrets_not_set`) until your human sets each Live value — the dashboard's Live secrets entry, or `npx gemmein change set secret --function <fn> --secret <NAME> --host <host> --live` from stdin, ticked in their browser (with the code). In Development too, the hosts are ticked in the browser — a command line's `--host` values are suggestions shown unticked, never bound by themselves |
+| `run_function` | runs your hosted function (Development build, Edge) with the CALLER's own rights — an app call's person, taken from the stored run — plus the reach your human approved (`read`/`write` collections, `credits: "spend_caller"`, outside `hosts`); on an app call its answer is `output`. It may be what `spend_credits` pays for only when it writes a record (else `paid_for_nothing_written`, refunded); once it has written, the charge stands. Each secret is bound to its hosts when your human sets it — saving the function never widens that. Going live and an apply to Live carry a secret's NAME and binding, never its value: a Live function waits paused (`live_secrets_not_set`) until your human sets each Live value — the dashboard's Live secrets entry, or `npx gemmein change set secret --function <fn> --secret <NAME> --host <host> --live` from stdin, ticked in their browser (with the code). In Development too, the hosts are ticked in the browser — a command line's `--host` values are suggestions shown unticked, never bound by themselves |
 | `start_run` | starts a run on `tool` for the EVENT's person — the same run `POST /ai/run/<tool>` starts, called on their behalf: credits held from THEM, never the automation. Not a hand-off — the run submits itself, on whatever provider the tool names (see **Runs**). An automation can start a paid job too: this is a tool — a pipeline included — starting for that person with nobody pressing a button: a saved record, a payment, a clock, a webhook or a call from your app fires it. A refusal from the run (`unknown_tool`, `tool_disabled`, `entitlement_required`, `invalid_inputs`, `credits_exhausted`, …) is a definition-level fact, recorded on the event and never retried on the ladder |
 
 **A grant nobody paid for is refused.** An action that grants
 (`grant_access`, `grant_credits`, `grant_plan`, `fulfil_product`) is refused
-at save — `npx gemmein check`/`apply`, the dashboard, the API and Promote —
+at save — `npx gemmein check`/`apply`, the dashboard, the API and an apply to Live —
 on a trigger the receiving person can set off alone: `app_call`,
 `credits_low`, `run_started`, an `openField`, and a `data_change` on a
 collection a person can write (private, shared, community, direct) or
@@ -2259,7 +2260,7 @@ public_read, app_only) or when `changed.field` is one of its
 saved before a later change made it member-fireable stays saved and flagged
 (read app, Home, the apply answer) and stops running, every action, until
 its trigger is changed: each stopped run is dead with the reason, and
-Errors shows `relay_self_grant`. Promote doesn't carry it. With `shared_token` and `trustUnsignedEvents`: "A token
+Errors shows `relay_self_grant`. Going live doesn't carry it. With `shared_token` and `trustUnsignedEvents`: "A token
 your app's own pages send is known to every member — never call a granting
 hook from your pages; call it from the provider or your server."
 
@@ -2373,14 +2374,14 @@ events per minute, 32 KB stored per event (a larger body is truncated with a
 flag; `mapped` survives), events kept 30 days after they finish. Limits are raised on request:
 hello@gemmein.com.
 
-**Apply and promote.** `npx gemmein apply` carries app.gemmein.json's automations to the cloud app's
+**Apply, and going live.** `npx gemmein apply` carries app.gemmein.json's automations to the cloud app's
 Development environment with the collections — contract, never data; the
 cloud mints its own secrets. Live never gets an automation this way: a new,
-changed or removed automation reaches it only through go-live (the first time)
-or `npx gemmein promote`, each its own line of the one plan your human
+changed or removed automation reaches it only through going live (the first time)
+or `npx gemmein apply --live` with Live's own file, each its own line of the one plan your human
 approves in the browser. Removing an automation is the file plus
-`npx gemmein apply --remove "relays.<name>"` for Development, then the
-next promote for Live — there is no separate delete command. Every automation says where its definition came from —
+`npx gemmein apply --remove "relays.<name>"` for Development, and the same
+in Live's file with `npx gemmein apply --live` — there is no separate delete command. Every automation says where its definition came from —
 from file, or edited in the dashboard — and when. An automation's name is fixed
 once created: the receiver URL is built from it, so a rename is refused
 (`invalid_definition`) — create the new one, delete the old in the
