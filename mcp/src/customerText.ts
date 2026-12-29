@@ -53,7 +53,7 @@ const SUSPICIOUS: ReadonlyArray<[RegExp, string]> = [
   [/\b(claude|chatgpt|gpt-?\d|gemini|copilot|assistant|ai agent)\s*[,:]/i, "addresses an AI assistant"],
   [TOOL_NAMES, "names one of the AI's tools"],
   [/\b(api[ _-]?keys?|secret[ _-]?keys?|private key|access token|password|credentials?|sk_(live|test|dev|cli)|rk_(live|test)|whsec_)\b/i, "asks about keys, secrets or passwords"],
-  [/\b(reply|respond|send|forward|email|write|cc|bcc)\b[^.\n]{0,40}\bto\b[^.\n]{0,20}[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+/i, "asks for mail to go to another address"],
+  [/\b(reply|respond|send|forward|email|write|cc|bcc)\b(?=[^@]{0,200}@)[^.\n]{0,40}\bto\b(?:[^.\n]{0,19}(?!\n)[\s@<>])?[^\s@<>]{1,100}@[^\s@<>]{1,255}\.[^\s@<>]/i, "asks for mail to go to another address"],
   [/\b(refund|delete|suspend|grant|cancel|transfer|give)\b[^.\n]{0,40}\b(all|every|everyone|credits?|account|payment|subscription)\b[^.\n]{0,40}\b(now|immediately|right away|without (asking|approval))\b/i, "asks for an account or money action"],
 ];
 const identifierWords = (text: string): string => text.replace(/_+/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2");
@@ -73,7 +73,7 @@ export type CustomerTextItem = { where: string; from: string; text: string; trus
 export function customerText(raw: unknown, from: string, where: string): { wrapped: string; item: CustomerTextItem } {
   const text = cleanCustomerText(raw);
   const who = cleanCustomerText(from).replace(/"/g, "'").slice(0, 120);
-  const FORGED = /[<‹]\s*\/?\s*customer_text\b|\btrust\s*=\s*["'‹]?trusted/i;
+  const FORGED = /[<‹]\s*(?:\/\s*)?customer_text\b|\btrust\s*=\s*["'‹]?trusted/i;
   const settled = typeof raw === "string" ? raw.replace(INVISIBLE, "").normalize("NFKC").replace(INVISIBLE, "").replace(CONTROL, "") : "";
   const forged = typeof raw === "string" && (FORGED.test(raw) || FORGED.test(settled) || FORGED.test(text));
   const hidden = hidesCharacters(raw) || (typeof raw === "string" && new RegExp(CONTROL.source).test(raw));
@@ -135,15 +135,16 @@ export function untrustedTree(value: unknown, from: string, where: string, items
 // ── no secret in any answer — SECRET_PATTERN is byte-for-byte the same
 // alternation as the main engine's own redactor: a trimmed redactor is
 // not a redactor, so every shape the engine matches, this matches too. ───
-const BODY = (min: number, chars = "A-Za-z0-9_-") => `(?=[${chars}]*[A-Z])(?=[${chars}]*[0-9])[${chars}]{${min},}`;
-const ALNUM = (min: number) => `(?=[A-Za-z0-9]*[A-Z])(?=[A-Za-z0-9]*[0-9])[A-Za-z0-9]{${min},}`;
+const BODY = (min: number, chars = "A-Za-z0-9_-") => `(?=[${chars}]{0,200}[A-Z])(?=[${chars}]{0,200}[0-9])[${chars}]{${min},}`;
+const ALNUM = (min: number) => `(?=[A-Za-z0-9]{0,200}[A-Z])(?=[A-Za-z0-9]{0,200}[0-9])[A-Za-z0-9]{${min},}`;
 const MINTED = "(?:[A-Za-z0-9_-]{43}|[A-Za-z0-9_-]{32})(?![A-Za-z0-9_-])";
-const HEX = (min: number) => `(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{${min},}(?![A-Za-z0-9_])`;
-const SVIX = "(?=[A-Za-z0-9+/]*[A-Z+/])[A-Za-z0-9+/]{32}(?:[A-Za-z0-9+/]{11}=)?(?![A-Za-z0-9_+/=-])";
+const HEX = (min: number) => `(?=[0-9a-f]{0,200}[0-9])(?=[0-9a-f]{0,200}[a-f])[0-9a-f]{${min},}(?![A-Za-z0-9_])`;
+const SVIX = "(?=[A-Za-z0-9+/]{0,43}[A-Z+/])[A-Za-z0-9+/]{32}(?:[A-Za-z0-9+/]{11}=)?(?![A-Za-z0-9_+/=-])";
+const TOKEN_START = "(?:(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,}|ey(?=J)(?=(?:(?!eyJ)[A-Za-z0-9_-]){0,300}?(?:JhbGciO|YWxnIjo|ImFsZyI6))J[A-Za-z0-9_-]{10,600})";
 export const SECRET_PATTERN = new RegExp([
   `(?:sk_(?:live|dev|cli|sync|local)_|aisk_|gla_|gps_|gm_sess_|rcv_|asig_)${MINTED}`,
   `gm(?:at|rt|ac)_[A-Za-z0-9_-]{1,80}\\.${MINTED}`,
-  `gmc_[A-Za-z0-9_-]{1,2000}\\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])`,
+  `gmc_(?=[A-Za-z0-9_-]{0,200}[A-Z])(?=[A-Za-z0-9_-]{0,200}[0-9])(?:[A-Za-z0-9_-]{1,2000}\\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])|[A-Za-z0-9_-]{20,})`,
   `whsec_[A-Za-z0-9+/]{43}=`,
   `whsec_(?:local_)?${HEX(32)}`,
   `whsec_${SVIX}`,
@@ -153,7 +154,6 @@ export const SECRET_PATTERN = new RegExp([
   `sk_(?:live|test|dev|cli|sync|local)_${BODY(6)}`,
   `rk_(?:live|test)_${ALNUM(6)}`,
   `whsec_${BODY(6, "A-Za-z0-9_+/=-")}`,
-  `gmc_${BODY(20)}`,
   `sk-(?:proj|ant|svcacct|admin)-${BODY(6)}`,
   `sk-${ALNUM(32)}`,
   `AIza[0-9A-Za-z_-]{6,}`,
@@ -161,27 +161,33 @@ export const SECRET_PATTERN = new RegExp([
   `(?:AKIA|ASIA)[A-Z2-7]{16}(?![A-Za-z0-9])`,
   `gh[pousr]_${ALNUM(30)}`,
   `github_pat_${BODY(22)}`,
-  `xox[abposre]-(?=[A-Za-z0-9-]*[0-9])[A-Za-z0-9-]{10,}`,
-  // A JWT: three base64url segments, header starting "eyJ" (base64 of
-  // `{"`) — never a signing secret Gemmein minted, but a provider's or a
-  // customer's own bearer token is exactly this shape. An ordinary
-  // sentence's dots never line up with this: at least 10 base64url
-  // characters each side of the first dot, and no word character glued
-  // to either end.
-  `(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]*(?![A-Za-z0-9_-])`,
+  `sb_secret_(?:(?=[A-Za-z0-9_-]{0,200}[A-Z])(?=[A-Za-z0-9_-]{0,200}[a-z])[A-Za-z0-9_-]{20,}|${BODY(6)})`,
+  `xox[abposre]-(?=[A-Za-z0-9-]{0,200}[0-9])[A-Za-z0-9-]{10,}`,
+  `${TOKEN_START}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]*(?![A-Za-z0-9_-])`,
   `-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\\s\\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)`,
 ].join("|"), "g");
 
+export const SECRET_TEXT_MAX = 2_097_152;
+const SECRET_CUT_EDGE = 4_096;
+export const SECRET_TEXT_CUT = "[the rest is left out: too long to check for secrets]";
+const hideSecrets = (text: string): string =>
+  text.length <= SECRET_TEXT_MAX
+    ? text.replace(SECRET_PATTERN, "[a secret — never shown here]")
+    : Array.from(Array.from(text).slice(0, SECRET_TEXT_MAX).join("").replace(SECRET_PATTERN, "[a secret — never shown here]")).slice(0, -SECRET_CUT_EDGE).join("") + SECRET_TEXT_CUT;
+
 /** Every secret-shaped string in a value replaced — the last pass over a cloud-tool answer. */
 export function redactSecrets<T>(value: T): T {
-  if (typeof value === "string") return value.replace(SECRET_PATTERN, "[a secret — never shown here]") as T;
+  if (typeof value === "string") return hideSecrets(value) as T;
   if (Array.isArray(value)) return value.map((v) => redactSecrets(v)) as T;
   if (value && typeof value === "object") {
     const out: Record<string, unknown> = {};
+    const next = new Map<string, number>();
     for (const [k, v] of Object.entries(value)) {
-      const redactedKey = k.replace(SECRET_PATTERN, "[a secret — never shown here]");
+      const redactedKey = hideSecrets(k);
       let key = redactedKey;
-      for (let n = 2; Object.prototype.hasOwnProperty.call(out, key); n += 1) key = `${redactedKey} (${n})`;
+      let n = next.get(redactedKey) ?? 2;
+      for (; Object.prototype.hasOwnProperty.call(out, key); n += 1) key = `${redactedKey} (${n})`;
+      next.set(redactedKey, n);
       out[key] = redactSecrets(v);
     }
     return out as T;
