@@ -465,14 +465,6 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "do": "Run the command again to read it afresh, then decide."
   }
  ],
- "changed_since_review": [
-  {
-   "status": "409",
-   "kind": "show_message",
-   "happened": "Going live: an item changed in Development since it was reviewed; the message names it.",
-   "do": "Ask to go live again."
-  }
- ],
  "checking_with_stripe": [
   {
    "status": "503",
@@ -885,6 +877,14 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "happened": "The function made more outside (fetch) calls than a run may."
   }
  ],
+ "email_domain_changed": [
+  {
+   "status": "409",
+   "kind": "show_message",
+   "happened": "Your app's email setup has changed since your dashboard page loaded. `sendingDomain` names the domain that sends now.",
+   "do": "Your human must: Reload the page to see it — tell them, then call again."
+  }
+ ],
  "email_domain_claimed": [
   {
    "status": "409",
@@ -903,7 +903,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "503",
    "kind": "show_message",
-   "happened": "This code is answered in more than one place; the response's own message says which. One case: This deployment has no email provider, so a custom sender domain can't be added here. The app keeps Gemmein's sender."
+   "happened": "This code is answered in more than one place; the response's own message says which. One case: This deployment has no email provider, so a custom sender domain can't be added here. Without a domain of your own, the app can send sign-in emails only, and they come from Gemmein's address."
   }
  ],
  "email_only": [
@@ -1645,13 +1645,6 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "status": "400",
    "kind": "developer_fault",
    "happened": "`expand` on a field or safety rule with no link shape; join in memory instead."
-  }
- ],
- "invalid_field_decision": [
-  {
-   "status": "400",
-   "kind": "developer_fault",
-   "happened": "A decision for a new field is missing or isn't one Gemmein knows; the message names the field."
   }
  ],
  "invalid_fields": [
@@ -2594,8 +2587,8 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "409",
    "kind": "show_message",
-   "happened": "Going live would leave Live with no paid plan; the message names the plan.",
-   "do": "Mark another plan `paid` under payments.plans in app.gemmein.json, apply, then go live again."
+   "happened": "This change would leave Live with no paid plan. The message names the plan.",
+   "do": "Mark another plan as `paid` under payments.plans in Live's file, then apply it to Live."
   }
  ],
  "no_person": [
@@ -2902,14 +2895,6 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "status": "429",
    "kind": "wait_until",
    "happened": "This code is answered in more than one place; the response's own message says which. One case: `notify()` hit a cap of 5/person/day (event class) or 200/app/hour. Account-class skips only the per-person cap."
-  }
- ],
- "offer_changed": [
-  {
-   "status": "409",
-   "kind": "show_message",
-   "happened": "Going live: a field changed in Development since the list was shown; the message shows it then and now.",
-   "do": "Ask to go live again."
   }
  ],
  "op_failed": [
@@ -3411,6 +3396,14 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "do": "See AI tools (guide {topic: \"ai-tools\"})."
   }
  ],
+ "provider_outcome_unknown": [
+  {
+   "status": "502",
+   "kind": "temporarily_unavailable",
+   "happened": "The email provider didn't give a clear answer, so Gemmein can't tell if this domain's email has stopped. The domain is still here. If you were removing the domain, your site may already be off it.",
+   "do": "Try again in a minute to finish."
+  }
+ ],
  "provider_required": [
   {
    "status": "400",
@@ -3430,7 +3423,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "502",
    "kind": "temporarily_unavailable",
-   "happened": "This code is answered in more than one place; the response's own message says which. One case: Removing a domain: the mail provider couldn't take its email half down. Nothing was removed."
+   "happened": "This code is answered in more than one place; the response's own message says which. One case: Removing a domain: the mail provider couldn't take its email half down. The domain is still here."
   },
   {
    "status": "503",
@@ -3817,7 +3810,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "status": "428",
    "kind": "show_message",
    "happened": "Going live without naming the Development you reviewed.",
-   "do": "Update the gemmein CLI, then go live again."
+   "do": "Check the list of what goes live once more, then press Go live."
   }
  ],
  "rule_conflict": [
@@ -3921,8 +3914,8 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "400",
    "kind": "show_message",
-   "happened": "Going live reads your live site, and it found a secret key on a public page or a same-origin script it loads.",
-   "do": "Move it to the app's server, redeploy, rotate the key on Keys, then go live again."
+   "happened": "Going live reads your live site, and it found a secret key on a public page, or in a script that page loads from your own site.",
+   "do": "Move the key to the app's server and redeploy. Then replace the key. A Gemmein key is replaced under Keys in the dashboard. Any other key is replaced at its provider. Then go live again."
   }
  ],
  "secret_key_refused": [
@@ -3974,8 +3967,8 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "400",
    "kind": "show_message",
-   "happened": "Going live checks the CLI scan on record, and it found a secret key in your build.",
-   "do": "Move it to the app's server, rebuild, rotate the key, then run `npx gemmein check` again."
+   "happened": "Going live checks the last scan the CLI recorded, and that scan found a secret key in your build.",
+   "do": "Move the key to the app's server and rebuild. Then replace the key. A Gemmein key is replaced under Keys in the dashboard. Any other key is replaced at its provider. Then run `npx gemmein check` again."
   }
  ],
  "secret_scan_incomplete": [
@@ -4012,7 +4005,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "409",
    "kind": "developer_fault",
-   "happened": "This code is answered in more than one place; the response's own message says which. One case: `notify()`, a relay's `email_person`, and the dashboard Inbox (a new conversation or a reply) send only from your own verified sender domain. Until one is verified on the Domains page, the send is refused: nothing is sent or recorded, no cap is spent. Sign-in codes are the one email Gemmein sends on your behalf before that, as <App name> (via Gemmein). A test member’s email in Development needs no domain: it lands in the test mailbox."
+   "happened": "This code is answered in more than one place; the response's own message says which. One case: `notify()`, a relay's `email_person`, and the dashboard Inbox (a new conversation or a reply) send only from your own verified sender domain. Until one is verified on the Domains page, the send is refused: nothing is sent or recorded, no cap is spent. Before a domain is verified, Gemmein sends two kinds of email for your app: sign-in codes and sign-in alerts. Nothing else. A test member’s email in Development needs no domain: it lands in the test mailbox."
   }
  ],
  "sends_disabled": [

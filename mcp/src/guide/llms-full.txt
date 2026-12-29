@@ -722,9 +722,8 @@ first call that needs the app asks the same way):
   in with the emailed code and land back on the same link, code intact.
   A Live request also appears as a card on an open dashboard, with
   Approve, Deny and Review. They see Gemmein's own list of everything the
-  approval lets happen, one line per item (a go-live past 100 lines ends with "and N more
-  lines; open the full plan on the Go live page"; an apply to Live shows
-  every line), with your one-line note second.
+  approval lets happen, one line per item, however many there are, with your
+  one-line note second.
 - How: `npx gemmein login` (`--no-browser` prints the link without
   opening it) prints a link and a code and waits; your human checks the
   code and presses Approve, and the command continues by itself, or stops
@@ -2486,8 +2485,8 @@ terminal, with the CLI's test kit (`npx gemmein approve <collection> <id>`, or `
   recorded, no cap is spent, and the same key sends once you verify. If
   your provider refuses that address at send time the call fails
   (502 send_failed) and is safe to retry; it is never quietly re-sent from
-  a Gemmein address. Sign-in codes are the one email Gemmein sends on your
-  behalf before a domain is verified, as "<App name> (via Gemmein)".
+  a Gemmein address. Before a domain is verified, Gemmein sends sign-in codes
+  and sign-in alerts for you and nothing else, as "<App name> (via Gemmein)".
   THREE SENDER WORDS. A verified domain carries three, set on its page in
   the console: `account`, `support` and `news`. Sign-in codes and
   every email to one person leave from the account word — notify of
@@ -5378,8 +5377,7 @@ long.
   sign-in codes should come from YOUR domain → add the domain on the
   Domains page with a purpose of email (or both), the same setup as for a
   web app — the code then arrives from that domain's account word; until then the code
-  email — the only email that ever leaves from Gemmein's shared address —
-  arrives from it as "<App name> (via Gemmein)"; they buy on
+  arrives from Gemmein's shared address as "<App name> (via Gemmein)"; they buy on
   the WEB, or the goods are not the store's → Stripe, the built-in path;
   your app needs more sign-in codes than the two bounds allow → they are
   abuse bounds, never a growth ceiling: 3 per address and 20 per IP per app
@@ -6399,9 +6397,13 @@ on the Live site.
 ### What happens if…
 
 **What happens if…**
-- …a file holds a Gemmein or Stripe secret key → FAILED `secret_scan`,
-  with the file and line; nothing is published. A secret key belongs in an automation or the app's
-  own server; the app's code uses its public key (pk_).
+- …a file holds a secret key → FAILED `secret_scan`, with the file and
+  line. Nothing is published or put live. This covers keys from Gemmein,
+  Stripe, AI providers, webhooks, GitHub, Slack and Supabase, and private
+  keys. A call that needs a key belongs in a function, with the key in its
+  Private settings, or on your app's own server. Your app's code uses its
+  public key (pk_). If a page shows an example key, break it up or use a
+  placeholder.
 - …a file is secret-shaped or a dot-file (`.env`, `*.pem`, `id_rsa`…) →
   never sent: `npx gemmein publish` leaves it out and lists it; a chat put
   is refused (`secret_file`).

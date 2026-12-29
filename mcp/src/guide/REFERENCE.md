@@ -1110,9 +1110,9 @@ honestly, not hidden.)
   refused `409 sender_domain_required` — nothing leaves, nothing is
   recorded, no cap is spent, and the same `key` sends once you verify. If
   the provider refuses that address at send time you get `502 send_failed`
-  and can retry; the email is never re-sent from a Gemmein address. Sign-in
-  codes are the one email Gemmein sends on your behalf before a domain is
-  verified, as `<App name> (via Gemmein)`.
+  and can retry; the email is never re-sent from a Gemmein address. Before a
+  domain is verified, Gemmein sends sign-in codes and sign-in alerts for you
+  and nothing else, as `<App name> (via Gemmein)`.
 - **Three sender words.** A verified domain carries three, set on its page
   in the console: `account`, `support` and `news`. Sign-in codes and
   every email to one person leave from the account word — `notify` of
