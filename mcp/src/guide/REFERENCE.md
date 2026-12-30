@@ -1037,8 +1037,8 @@ While it is off, `share-link` answers `{ url: null, on: false, open }` and
 `{ change: true }` is 409 `preview_link_off`; `{ on: true }` turns it back on
 with a new link (`turnedOn: true`) — anything shared before stays dead. The
 same link, setting and words as the connector's `site_share_link` /
-`site_revoke_previews`, `npx gemmein change share_link site`
-and the dashboard's Site room (Preview link: Show link, Change link, Turn
+`site_revoke_previews`, `npx gemmein change share_link site` and
+`npx gemmein change revoke_previews site`, and the dashboard's Site room (Preview link: Show link, Change link, Turn
 off, Turn on). A link shared before 21 Oct 2026
 (`https://api.gemmein.com/p/<code>`) still opens.
 
@@ -2008,7 +2008,9 @@ Stripe stays built in; any provider that signs its webhooks — GoCardless, Padd
 Lemon Squeezy among them — drives access the same way through an automation, and the
 founder keeps their provider. Receivers verify by STANDARD (the signature
 recipe, Stripe's format, Standard Webhooks, a shared token), never by a
-provider list. This chapter is the full depth; `llms.txt` carries
+provider list. Best first: a signature, where the sender offers one; then a
+token in a header; a token in the web address only as a last resort, because
+servers write addresses into their logs. All three are accepted. This chapter is the full depth; `llms.txt` carries
 the card, the worked example and one pointer here.
 
 ### The definition
@@ -2032,10 +2034,10 @@ delete and create instead.
 
 | `verify.scheme` | what is checked |
 |---|---|
-| `signature` (the signature recipe) | the signature over the signed text — by default the raw body, or `<timestamp>.<body>` when a timestamp is named, inside the window; any one signature in the header matching is enough. A recipe whose text is not the raw body (`{params}`, `{token}`) accepts each signature once. Example recipes for GitHub, GoCardless, Lemon Squeezy, Shopify, Paddle, Slack, Intercom, Square, Twilio, Mailgun, SendGrid and Discord: llms.txt (its Automations section), each proven against the sender's own published spec |
+| `signature` (the signature recipe) | the signature over the signed text — by default the raw body, or `<timestamp>.<body>` when a timestamp is named, inside the window; any one signature in the header matching is enough. A recipe whose text is not the raw body (`{params}`, `{token}`) accepts each signature once. Example recipes for the senders below: llms.txt (its Automations section), each proven against the sender's own published spec |
 | `stripe` | the `stripe-signature` header (`t=`/`v1=`), 5-minute window |
 | `svix` | `svix-id` / `svix-timestamp` / `svix-signature`, 5-minute window |
-| `shared_token` | the token matches in either place — a query token travels in URLs, prefer the header. The body is not signed: see **Unsigned events** below |
+| `shared_token` | the token, in a header or, as a last resort, the web address; a match in either is enough. The body is not signed: see **Unsigned events** below |
 
 **Verified senders.** Every sender these docs name — GitHub, GoCardless,
 Lemon Squeezy, Shopify, Paddle Billing, Slack, Intercom, Square, Twilio,
@@ -2339,9 +2341,14 @@ Every trigger lands as a durable event row **before** any action runs.
 `relay_failed` alert (on by default, switchable) and a replay button that
 resets the count. A definition-level failure (a suspended person, a missing
 collection, an unknown entitlement) is dead on the first attempt. Actions stop
-at the first failure; a retry or replay runs every action again, and
-`write_record`, `grant_access`, `revoke_access` and `email_person` each find
-their own earlier work and record `skipped` — `call_url` POSTs again. Events
+at the first failure. A retry skips the actions that already succeeded, unless
+the automation was edited since. Replay runs every action again: `write_record`, `grant_credits`, `fulfil_product`,
+`refund_product`, `grant_plan` and `email_person` find their own earlier work
+and record `skipped`. If the run kept no record of its earlier email,
+`email_person` may send it twice, and the run says so. `start_run`, `run_function`, `call_url`, `grant_access`,
+`revoke_access` and `revoke_plan` aren't safe to repeat. Each run says which of
+its steps they are (`replay` on `read relay_runs`), or that every step is safe.
+Check what the run finished before you replay it. Events
 are kept 30 days after they finish (done, dead or failed — queued and running
 ones are never removed), then deleted, nightly in the cloud and by `gemmein check`'s own sweep. A recipe whose signed text is not the raw body (`{params}`,
 `{token}`) accepts each signature once — the event is keyed by the signed
@@ -2353,6 +2360,13 @@ once more. A paused automation still records receiver events and record
 changes (they wait for resume); schedule ticks during a pause are not
 recorded. Every run is one audit row with per-action before→after; every grant,
 email and record an automation makes is attributed to the automation by name.
+
+**Changing a webhook's secret or token.** An automation holds one, so the old
+and the new are never both accepted: a call with the wrong one answers 401
+`bad_signature` and is not kept. Change it at the sender and here one straight
+after the other, at a quiet time, then have the sender resend what was refused,
+if it can. A sender that signs each call with both secrets while it changes
+loses nothing: store the new one here while it does.
 
 ### Console codes
 

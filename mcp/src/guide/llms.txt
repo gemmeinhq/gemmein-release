@@ -45,11 +45,13 @@ terminal.
    `change {do: "prove", what: "app"}` (`guide {topic: "prove"}`).
 7. Go live: `read {what: "promote_plan"}`, tell your human what will
    go live, then `promote {what: "app"}` (no such tool:
-   `guide {topic: "go-live"}`): they approve in the browser and pay the plan. After that, Live has its own file: `read {what: "file",
-   env: "live"}`, edit, then `apply` it with its `assets`,
-   `baseMarker` and `sectionMarkers`: your human approves each.
-   Before the first Live ask, suggest your human set up an authenticator app
-   (Settings → Security): going live and every time you send changes to Live then ask its code.
+   `guide {topic: "go-live"}`): they approve in the browser and pay the
+   plan. After that, Live has its own file. `read {what: "file",
+   env: "live"}`, edit, then `apply` it with its `assets`, `baseMarker`
+   and `sectionMarkers`. Your human approves each. Before the first Live
+   ask, suggest your human set up an authenticator app (Settings →
+   Security). Its code is then asked for Live changes that delete,
+   disconnect or widen access.
 
 In a terminal, the same ladder: `npx gemmein check` (no account),
 `npx gemmein login` (your human opens the link and presses Connect;

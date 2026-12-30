@@ -186,7 +186,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "403",
    "kind": "show_message",
-   "happened": "This code is answered in more than one place; the response's own message says which. One case: This act needs the code from your authenticator app (6 digits, a new one every 30 seconds), or a recovery code: every Live change to how the business runs (going live and every apply to Live, a domain, keys, a Live relay or AI tool, the Live site, deleting the app, your Gemmein plan and billing), on the dashboard or approving it for an AI, plus turning the app code off and signing out your other devices. A change to one customer never asks it."
+   "happened": "This code is answered in more than one place; the response's own message says which. One case: This act needs the code from the authenticator app (6 digits, a new one every 30 seconds), or a recovery code. It is asked on Live for what can't be taken back, cuts something off or opens something up, on the dashboard or approving it for an AI. It is asked before deleting the app, a customer, a collection, a function, an automation, an AI tool or its alias. It is asked before making, replacing or stopping a key or a secret, an AI provider's key included. It is asked before renaming an AI provider the owner added. It is asked before adding another domain or email domain after the first, or removing one. It is asked before disconnecting Stripe, deleting payments, or connecting Stripe again after the first time. It is asked before changing the app's own Google sign-in after the first time, or going back to Gemmein's. It is asked before taking the site offline, or turning it on or off at a domain the app already has. It is asked before letting more people into a collection. It is asked before letting the app send data to a new address. It is asked before letting an AI read Live or ask to reply to the app's customers. An apply of Live's file asks it only when a line deletes a collection, a function, an automation, an AI tool or its alias, allows a new address, lets more people into a collection or might let more people in. Adding a field doesn't count. It is also asked before deleting the account, turning the app code off, signing out other devices, cancelling the Gemmein plan, and switching a Live app off. Everything else is one click."
   }
  ],
  "app_code_sign_in_expired": [
@@ -741,7 +741,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "409",
    "kind": "show_message",
-   "happened": "Going live: Development changed since you reviewed it."
+   "happened": "Going live: what goes live, or an answer about the addresses the app sends data to, changed after it was read. Nothing was changed."
   }
  ],
  "development_differs": [
@@ -1166,7 +1166,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "409",
    "kind": "show_message",
-   "happened": "This code is answered in more than one place; the response's own message says which. One case: Going live: a collection or AI tool is unlocked by a plan or product Live wouldn't have; the message names each one."
+   "happened": "Going live: a collection or AI tool is unlocked by a plan or product Live wouldn't have. The message names each one."
   }
  ],
  "go_live_blocked": [
@@ -1983,6 +1983,11 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "status": "400",
    "kind": "developer_fault",
    "happened": "This code is answered in more than one place; the response's own message says which. One case: A request to `/mcp` wasn't one JSON-RPC message or a batch of at most 10, or a connector sign-in request is missing what OAuth requires (such as the PKCE `code_verifier`, 43 to 128 characters). The connector's sign-in addresses answer 405 with the same error when called with the wrong method. Your AI app's MCP client sends these."
+  },
+  {
+   "status": "409",
+   "kind": "developer_fault",
+   "happened": "On the dashboard, this address isn't waiting for an answer. There was nothing to refuse."
   }
  ],
  "invalid_requires": [
@@ -2491,8 +2496,8 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "403",
    "kind": "developer_fault",
-   "happened": "The collection's posts wait for the owner's approval.",
-   "do": "Save without `published: true`; publishing is done from the dashboard."
+   "happened": "Only the app's owner can publish this post. Either its collection waits for the owner's approval, or the owner took this post down.",
+   "do": "Save without `published: true`. Publishing is done from the dashboard."
   }
  ],
  "move_not_allowed": [
@@ -3051,6 +3056,22 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "do": "Refund it, or grant it by hand if it is a new purchase."
   }
  ],
+ "payment_gave_nothing": [
+  {
+   "status": "—",
+   "kind": "show_message",
+   "happened": "A payment arrived, and the customer got nothing for it. The message says what they paid for, and names the payment when its number is known.",
+   "do": "Do what the message says. Either stop the subscription and refund the payment, or give the customer what they paid for in People. If that plan or product was removed, give them another one that is still on sale."
+  }
+ ],
+ "payment_held_expired": [
+  {
+   "status": "—",
+   "kind": "show_message",
+   "happened": "A payment or a full refund reached Live while it was paused, and waited there for more than 30 days. Nothing was given for the payment, and nothing was taken back for the refund. The message names the payment. When an event from Stripe couldn't be read, it names the days to check in Stripe instead.",
+   "do": "Do what the message says. Refund the payment in Stripe, or end the refunded customer's access in People."
+  }
+ ],
  "payment_not_found": [
   {
    "status": "404",
@@ -3300,8 +3321,7 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
   {
    "status": "503",
    "kind": "temporarily_unavailable",
-   "happened": "`g.subscriptions.manage()`: Gemmein couldn't read the app's payments for a moment. Nothing changed.",
-   "do": "Let them try again."
+   "happened": "`g.subscriptions.manage()`: Gemmein couldn't read the app's payments for a moment, or Stripe was busy. Nothing changed. The message tells the customer to try again."
   },
   {
    "status": "502",
@@ -3568,6 +3588,14 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "kind": "show_message",
    "happened": "A refund is never made from a chat. Once Stripe confirms it, a full refund ends what the payment unlocked and takes back its credits; a part refund leaves what it unlocked in place and takes back its credits in proportion.",
    "do": "Refund it in Stripe → Payments → Refund, with the amount, the customer and the payment the answer gives."
+  }
+ ],
+ "refund_without_purchase": [
+  {
+   "status": "—",
+   "kind": "show_message",
+   "happened": "A payment provider told one of your automations about a refund. A day later, no purchase with that reference had reached this app. Nothing was given, and nothing is owed. If a purchase with that reference, for the same person and product, arrives within 30 days of the refund, it is recorded and marked refunded straight away. The customer gets nothing from it, and no email is sent. This Problem then closes.",
+   "do": "Look up the reference with the payment provider that sent the refund."
   }
  ],
  "refusals_not_logged": [
@@ -4435,6 +4463,14 @@ export const ERROR_ROWS: Readonly<Record<string, readonly ErrorRow[]>> = {
    "kind": "show_message",
    "happened": "A Payment Link Gemmein turned off can't sell again; the message names the item.",
    "do": "Set a price to make a new one."
+  }
+ ],
+ "stripe_link_still_on": [
+  {
+   "status": "—",
+   "kind": "show_message",
+   "happened": "A Payment Link that Gemmein should have turned off is still on in Stripe, so it may still take payments. Gemmein tries again every hour.",
+   "do": "Turn it off in Stripe, under Payment Links."
   }
  ],
  "stripe_not_connected": [
