@@ -49,11 +49,13 @@ terminal.
    `change {do: "prove", what: "app"}` (`guide {topic: "prove"}`).
 7. Go live: `read {what: "promote_plan"}`, tell your human what will
    go live, then `promote {what: "app"}` (no such tool:
-   `guide {topic: "go-live"}`): they approve in the browser and pay the plan. After that, Live has its own file: `read {what: "file",
-   env: "live"}`, edit, then `apply` it with its `assets`,
-   `baseMarker` and `sectionMarkers`: your human approves each.
-   Before the first Live ask, suggest your human set up an authenticator app
-   (Settings → Security): going live and every time you send changes to Live then ask its code.
+   `guide {topic: "go-live"}`): they approve in the browser and pay the
+   plan. After that, Live has its own file. `read {what: "file",
+   env: "live"}`, edit, then `apply` it with its `assets`, `baseMarker`
+   and `sectionMarkers`. Your human approves each. Before the first Live
+   ask, suggest your human set up an authenticator app (Settings →
+   Security). Its code is then asked for Live changes that delete,
+   disconnect or widen access.
 
 In a terminal, the same ladder: `npx gemmein check` (no account),
 `npx gemmein login` (your human opens the link and presses Connect;
@@ -728,15 +730,31 @@ first call that needs the app asks the same way):
   opening it) prints a link and a code and waits; your human checks the
   code and presses Approve, and the command continues by itself, or stops
   with "denied". A Live action does the same mid-command.
-- What it asks: each Live change is one click.
-  A change to how the business runs — a Live secret key made or revoked,
-  adding or removing a domain, renaming the app, putting a site version
-  live, rebuilding the Live site or taking it offline, replacing every key,
-  deleting the app — and every time you send changes to Live also ask your human's authenticator
-  app's code when they have set one up. Gemmein never emails a code to
-  approve a change. Development asks nothing. Settings → Connections lists
-  every approval: working now (Revoke ends it at once), waiting (Cancel),
-  and what each was used for.
+- What it asks: each Live change is one click. When your human has set up an
+  authenticator app, its code is also asked for what can't be taken back,
+  cuts something off or opens something up. It is asked before deleting the
+  app, a collection, a function, an automation, an AI tool or its alias, or
+  a customer. It is asked before making, replacing or stopping a key or a
+  secret, an AI provider's key included. It is asked before renaming an AI
+  provider the owner added. It is asked before adding another domain or
+  email domain after the first, or removing one. It is asked before
+  disconnecting Stripe, deleting payments, or connecting Stripe again after
+  the first time. It is asked before changing the app's own Google sign-in
+  after the first time, or going back to Gemmein's. It is asked before
+  taking the Live site offline, or turning it on or off at a domain the app
+  already has. It is asked before cancelling the Gemmein plan or switching a
+  Live app off. It is asked before letting more people into the app's data. It is asked before letting the app send data to
+  another address. It is asked before letting an AI read Live or ask to
+  reply to customers. It is asked before turning the authenticator app off,
+  signing out other devices or deleting the account. An apply to Live asks
+  it only when a line deletes a collection, a function, an automation, an AI
+  tool or its alias, lets more people into the app's data or might, or
+  allows another address the app may send data to. Adding a field doesn't
+  count. Any other apply to Live, going live, renaming the app, putting a
+  site version live and rebuilding the Live site are one click. Gemmein
+  never emails a code to approve a change. Development asks nothing.
+  Settings → Connections lists every approval: working now (Revoke ends it
+  at once), waiting (Cancel), and what each was used for.
 - Who: only the app's owner can approve, deny, cancel or revoke.
 - Limits: a request lasts 10 minutes; at most 5 requests wait from one
   network at once; at most 10 Development approvals work at once per app.
@@ -940,9 +958,9 @@ Every relay this app declares, named. At most 150.
           - `encoding`: How the sender spells the signature — "hex", "base64", "base64url".
         - when `scheme` is "stripe": Stripe's own signature (t=/v1=).
         - when `scheme` is "svix": Svix's signature (svix-id / svix-timestamp / svix-signature).
-        - when `scheme` is "shared_token": A token the sender puts in a header or ?token= — it signs nothing.
-          - `header` — text: The header the token arrives in.
-          - `query` — text: The query parameter the token may arrive in instead — letters, digits, _ or - (up to 64).
+        - when `scheme` is "shared_token": One token that the sender repeats on every call, for a sender that can't sign its calls.
+          - `header` — text: The header the token arrives in, which is the better place for it.
+          - `query` — text: The query parameter the token may arrive in, as a last resort for a sender that can't set a header (letters, digits, _ or -, up to 64).
       - `map` — object: Names the provider's fields the relay reads, up to 20: each a simple name (letters, digits, underscores, starting with a letter) → a dotted path.
         - `<key>` — text: A dotted path into the provider's payload, like events.0.details.customer_email (up to 200 characters).
       - `when` — object: Fires only when the MAPPED fields match — each a field trigger.map defines, an exact value or an object of operators.
@@ -1305,10 +1323,14 @@ Ask one part by name for the detail.
     the count it holds now. You don't need to delete them first.
   - If your human deletes it in the dashboard (typing its name) → it goes,
     and the name can be used again for a new, empty collection.
-  - If a record is deleted → it is kept 30 days and its files stay. After 30 days it is removed for good, and so are the files
-    only it referenced. Files a buyer owns (a product's file, a file an
-    access grant or payment names) and files another record still
-    references are kept. Nothing to do.
+  - If a record is deleted → it is kept 30 days and its files stay.
+    After 30 days it is removed for good. The files its owner uploaded
+    go with it, unless something else still uses them. Files your app
+    owns stay, with one exception. If your server key made the record,
+    nobody has edited it since, and the file is in the record's own
+    collection, the file goes too. Files a buyer owns are always kept: a
+    product's file or image, or a file an access grant or payment names.
+    So is any file another record still references. Nothing to do.
 ### Drafts on public collections
 
 - Drafts on PUBLIC collections (public_read, community): create with the
@@ -1555,7 +1577,7 @@ What happens if… (the CLI):
 - A community, shared or direct collection must declare its fields, in Development too — an undeclared one refuses every write. A collection named in app.gemmein.json's `collections` with no `fields` counts as undeclared: every write to it answers 400 `collection_not_declared`, `npx gemmein check` fails naming it, and go-live refuses (400 `undeclared_collections`) before anything is checked or charged. Declare its fields.
 - If an apply to Live would make a field tighter → the plan says so: a shorter limit applies to new writes and edits only, and a field made required is asked of new records only; existing records stay exactly as they are, and your human's one approval of the plan is the answer.
 - If a declared field changes kind (text → number, a different link target, a narrower file class) → an apply to Live is refused (`field_type_change`). Add a new field with the new kind, under a new name, and mark the old one `"deprecated": true`. In Development an apply changes the kind.
-- If a field Live has is left out of Live's file → the plan shows it as its own removal line, with how many Live records hold a value in it, approved with one click (and the authenticator's code, when your human set one up) and carried last: the field is retired on Live (old records keep the value; no new write can set it).
+- If a field Live has is left out of Live's file → the plan shows it as its own removal line, with how many Live records hold a value in it, approved with one click and carried last. The field is then retired on Live. Old records keep the value. No new write can set it.
 - In Development, apply removes such a field only when `npx gemmein apply --remove collections.fields.<name>.<field>` names it.
 - If a declared `link` names a collection that isn't declared → refused by name at `npx gemmein check` and before `npx gemmein apply` calls the cloud. Declare the target too.
 - If a declared field's name says it holds special-category data (`ssn`, `social_security`, `passport_number`, `national_id`, `card_number`, `credit_card`, `cvc`, `cvv`, `card_expiry`, `diagnosis`, `biometric`, a medical or health record…) → refused by name, the same on every surface (`npx gemmein check`, `npx gemmein apply`, the AI's `apply`, the dashboard): 400 `sensitive_field`. Don't store health or medical data, biometric data, government ID numbers (such as social security or passport numbers) or payment card details in a collection; payments go through Stripe, which holds card details. Rename the field if it holds something else.
@@ -2088,9 +2110,8 @@ What happens if… (the CLI):
   goes live — the go-live answer and Logs row both name it. After that,
   Live's switch changes with Live's own file (`npx gemmein apply --live`,
   or the AI's, the guide's core, step 7): a change line of its one plan, approved in the
-  browser with one click (and the authenticator's code, when the owner set
-  one up, as it is every time you send changes to Live), or on the dashboard's Live Customer
-  sign-in page, the owner's own press with no code. `email_verified: false` is
+  browser with one click, or on the dashboard's Live Customer
+  sign-in page, the owner's own press. `email_verified: false` is
   refused outright, never linked, never created.
   What happens if… (Google sign-in):
   - If the switch is off for this app/environment → `503 google_signin_off` on both sign-in calls.
@@ -2170,7 +2191,7 @@ What happens if… (the CLI):
   - If `g.account.delete()` succeeds → at once, the person's sessions end and the records and files they own, credits, access grants, AI calls, runs and plan are deleted, and the IP addresses on their Logs events are removed (the events stay). Show a signed-out screen.
   - If `g.account.delete()` is called signed out → `401 authentication_required`; nothing is deleted. Sign the person in first.
   - If they had an active paid plan → it ends in the app at once, and Gemmein sets their subscription in the owner's Stripe account to cancel at the end of the period it is paid for (never refunded, never charged again; one still owing — past due or unpaid — is cancelled at once, no refund); Logs says so. If it can't (Stripe not connected, a key without Subscriptions: Write, Stripe refusing), the Stripe subscription is not cancelled: the owner gets an alert and a Problems row, "Cancel <plan> for a deleted customer in Stripe", with the last 6 characters of the Stripe customer id and never the address, and your human cancels it in Stripe.
-  - If Stripe charges them again after the deletion → the renewal grants nothing and creates no account; a Logs row says to cancel or refund it in Stripe. Your human cancels and refunds in Stripe.
+  - If Stripe charges them again after the deletion → the renewal gives nothing and creates no account. A Logs row says to cancel it in Stripe, and to refund it if they paid. Your human does both.
   - If the same email signs in again → a new customer: none of the old records, purchases or plan come back. Nothing to do.
   (4) a "download my data" button — `await g.account.export()` — GDPR right
   of access: ONE JSON document of what the person holds (profile, records
@@ -3104,8 +3125,9 @@ app per hour (spread a large list across the hour; `resetAt` rides the
   - If a customer cancels during the trial → they keep the plan until the trial ends and are never charged; `mine().endsAt` says when.
   - If Development has given 25 free trials today → checkout hands out the paid link until the day rolls on; Live has no cap.
   - If a subscription payment is refunded in full → that period's credits are taken back (and the welcome bonus, if that payment granted it) and the payment and its receipt read `refunded`; the plan and its access stay.
+  - If a payment is refunded in part → its receipt keeps its `status` and gains `refundedMinor`, the total returned so far in minor units. An automation that starts on an updated receipt may start again.
   - If the plan has a `welcomeBonus` → it lands once, with the member's first PAID payment in the app (the first invoice that charged anything — a first charge after a free trial, or an upgrade's proration — a $0 trial start grants none) — and only if they never paid before (a bonus turned on later never pays existing payers); renewals and plan switches add nothing.
-  - If a subscription invoice is paid → a receipt is written for it in the receipts collection (when the app keeps one): { kind: "subscription", plan, status, amountTotal, currency, paidAt, paymentRef } — one per invoice that charged something (first payment, each renewal, a paid upgrade); a $0 invoice or a downgrade's credit invoice writes none. A purchase's receipt carries kind "purchase": { kind: "purchase", product, item?, status: "paid", amountTotal?, currency?, paidAt, paymentRef?, audienceUserId } — `item` is the SAME note you passed to `g.payments.buy(name, { item })`, so it rides into the receipt and is the one way to correlate a receipt back to the thing it paid for (a booking id, say); `audienceUserId` is the buyer. An automation or an app watching receipts for purchases filters with `where: { kind: "purchase" }` (subscriptions: "subscription"). This receipt — never a field the buyer's own app session can write — is the one signal to trust as proof of payment; see the `private` rule above.
+  - If a subscription invoice is paid → a receipt is written for it in the receipts collection (when the app keeps one): { kind: "subscription", plan, status, amountTotal, currency, refundedMinor?, paidAt, paymentRef } — one per invoice that charged something (first payment, each renewal, a paid upgrade); a $0 invoice or a downgrade's credit invoice writes none. A purchase's receipt carries kind "purchase": { kind: "purchase", product, item?, status: "paid", amountTotal?, currency?, refundedMinor?, paidAt, paymentRef?, audienceUserId } — `item` is the SAME note you passed to `g.payments.buy(name, { item })`, so it rides into the receipt and is the one way to correlate a receipt back to the thing it paid for (a booking id, say); `audienceUserId` is the buyer. An automation or an app watching receipts for purchases filters with `where: { kind: "purchase" }` (subscriptions: "subscription"). This receipt — never a field the buyer's own app session can write — is the one signal to trust as proof of payment; see the `private` rule above.
   - If a bank-debit checkout never clears → it is closed after 30 days; a payment that still arrives opens the plan.
 
 ### The catalog
@@ -3249,10 +3271,12 @@ app per hour (spread a large list across the hour; `resetAt` rides the
     human can press "Use Development's <provider> key in Live" (one tiny
     test call, and a key the provider rejects is never copied). You never move the key yourself.
   - If it's Live's key (`env: "live"`) → only after go-live (`not_live`
-    before); the page asks your human's authenticator app's code (when set up) before connecting; a
-    Live Stripe account different from Development's is said ("Development
-    used … Live will use … — if the first is a sandbox of this account,
-    that's expected") and never blocks.
+    before). The first Stripe connection on Live is one press. When your
+    human has set up an authenticator app, connecting Stripe again asks its
+    code. So does adding an AI provider's key. A Live Stripe account
+    different from Development's is said ("Development used … Live will use
+    … — if the first is a sandbox of this account, that's expected") and
+    never blocks.
 
 <!-- guide topic: paid-access -->
 ## Paid access: locking a collection to a plan
@@ -3453,7 +3477,7 @@ app per hour (spread a large list across the hour; `resetAt` rides the
   - If a payment lands on a removed product's old Payment Link → nothing is granted, even to a product re-added under that name; the owner's Logs page names it.
   - If a product went on sale before the app's domain was verified → Gemmein points Live's Payment Links back to that domain the moment it is verified; after paying, the buyer lands on the return path ("/" unless your human sets it on the Payments page; Development and Live each have their own). Nothing to do.
   - If the verified domain is removed → Gemmein re-points Live's Payment Links at once to the next address in that order: another verified domain of the app's if it has one (`shop.example` removed → `shop.io`); else `<slug>.gemmein.dev` while Gemmein hosts a published, online Live site; else buyers see Stripe's own confirmation page after paying. A Development Payment Link is never moved by this — it already returns to Development's own preview and never used the founder's domain. The re-point is best effort: an environment with no Stripe key, or whose key is suspended, keeps its links as they were, still returning to the removed domain. Verify the domain again to bring buyers back to it.
-  - If a product is removed → its file stays while any buyer holds it (a purchase not refunded in full — the same rule as the download) and is deleted once nobody does; a file uploaded in the last 24 hours is never touched, and a Live copy replaced at go-live goes the same way. Nothing to do.
+  - If you remove a product → its file stays. Everyone who bought it can still open it. A full refund ends that. A part refund doesn't.
 - 14-day waiver at checkout — a capability card.
   What it is: One switch per environment, off by default, for one-off
   products: a file, a link, or access alone. Buyers in the UK and EU have
@@ -4156,7 +4180,13 @@ long.
     new grant; changing a plan or credit amount applies to new events
     only. call_url can receive the event again — deduplicate on its `id`.
   - Without an edit, a retry skips the steps that already succeeded and
-    continues from the one that failed. A replay runs every step again.
+    continues from the one that failed.
+  - Replay runs every step again. Some steps aren't safe to repeat:
+    starting an AI job, running a function, calling a website, giving
+    access, taking access away, ending a plan, and sending an email that
+    may already have gone. Each run tells you which of its steps
+    those are (`replay` on `read relay_runs`), or that every step is
+    safe. Check what the run finished before you replay it.
   - Adding or removing a grant or take action makes an automation a payment
     automation or not; events already waiting follow the change when it is
     saved.
@@ -4357,17 +4387,21 @@ long.
     address invites no one and grants nothing — it is a Problem for your
     human to refund or grant by hand.
     RECEIVERS ARE STANDARDS, NOT PROVIDERS. Any sender that signs its
-    webhooks by a standard mechanism works — there is no list of allowed
-    providers. Read the SENDER'S OWN webhook docs and answer four questions:
-    which algorithm, which key, what text is signed, where the signature is.
+    webhooks by a standard mechanism works.
+    A call can prove who sent it in three ways. Best first: a signature,
+    where the sender offers one (`signature`, `svix`, `stripe`). Next, a
+    token in a header. Last resort, a token in the web address, because
+    servers write addresses into their logs.
+    For a signature, the SENDER'S OWN webhook docs answer four
+    questions: which algorithm, which key, what text is signed, where the
+    signature is.
     - `signature` — THE SIGNATURE RECIPE: which algorithm, where the
       signature and the timestamp sit, what text is signed and how it is
       spelt — every key, value and default is in the file's schema
       (automations → trigger → verify). An `ed25519` or `ecdsa-p256-sha256` sender
       publishes its PUBLIC key; that key is what you store, and Gemmein never
       makes one.
-      Example recipes, each proven against the sender's published spec
-      (a sender is named here only while its own test passes):
+      Example recipes, each proven against the sender's published spec:
         GitHub      { "scheme": "signature", "header": "X-Hub-Signature-256", "signatureKey": "sha256" }
         GoCardless  { "scheme": "signature", "header": "Webhook-Signature" }
         Lemon Squeezy  { "scheme": "signature", "header": "X-Signature" }
@@ -4387,10 +4421,9 @@ long.
       Intercom, Square, Twilio) a call captured more than 30 days ago
       could run once more — its signature has no age to refuse it by.
       A form post (Twilio's) is read as its fields: map them by name
-      (`"event_id": "MessageSid"`). Where the sender signs no timestamp
-      (GitHub, Intercom, Square, Twilio…), a resent event is deduped by its
-      `event_id` (else by the body, within the UTC day) — there is no replay
-      window to apply.
+      (`"event_id": "MessageSid"`). Where the sender signs no timestamp, a
+      resent event is deduped by its `event_id` (else by the body, within
+      the UTC day).
       WHAT A SIGNATURE THAT IS NOT OVER THE RAW BODY PROVES — read this
       before a `{token}` or `{params}` automation grants anything:
       · `{token}` (Mailgun): the signature covers the timestamp and token
@@ -4411,21 +4444,16 @@ long.
       such an event's fields as the sender's claim.
       UNSIGNED EVENTS — ONE RULE: a receiver whose sender doesn't sign
       the event itself — a `{token}` recipe (Mailgun), or `shared_token`
-      (the same token on every call: whoever captures it can send any
-      number of fake events, at any time) — only writes records and calls
+      (whoever captures its token can send any number of fake events, at
+      any time) — only writes records and calls
       your URL by default. Every other action (grant_access, grant_credits,
       grant_plan, fulfil_product, start_run, revoke_access, revoke_plan,
-      refund_product, email_person) answers 400 `invalid_definition`
-      ("actions[i] <type>: this sender doesn't sign the event itself — …
-      Anyone who captures one call can fake one event within 5 minutes
-      [a shared token: fake any number of events at any time]. To let this
-      automation act on it anyway, set trigger.trustUnsignedEvents: true; or
-      keep this automation to write_record and call_url, have your function
-      check the event with the sender's API, and act from a
-      data_change."). So does a map naming `person_email` (it creates
-      people): name the person by `person_id` or `person_token`, which
-      never create anyone. The same refusal holds in `npx gemmein check`,
-      `npx gemmein apply`, the dashboard and going live (its plan names the
+      refund_product, email_person) answers 400 `invalid_definition`.
+      The answer names the action and gives both ways out: the opt-in
+      below, or the safer way below. A map naming
+      `person_email` is refused the same way, because it creates people.
+      Name the person by `person_id` or `person_token`. The same refusal
+      holds in `npx gemmein check`, `npx gemmein apply`, the dashboard and going live (its plan names the
       automation as not carried). A record an automation writes never fires a
       data_change automation, so write_record cannot be turned into a grant.
       `{params}` (Twilio), `{body}` recipes, stripe and svix sign the event
@@ -4477,17 +4505,19 @@ long.
       `webhook-signature` (or the same three as `svix-*`), a `whsec_…`
       secret. Clerk and Resend send Standard Webhooks.
     - `stripe` — Stripe's signature format (`Stripe-Signature: t=…,v1=…`).
-    - `shared_token` — a token the sender repeats in a header or query
-      (RevenueCat repeats the Authorization value you set). Left unnamed,
-      `header` is `x-webhook-token` and `query` is `token`; both are
-      checked, and the token must equal the receiver secret.
+    - `shared_token` is for a sender that can't sign. It repeats one
+      token on every call. Put the token in a header. `header` names it,
+      and it is `x-webhook-token` when left unnamed (RevenueCat repeats
+      the Authorization value you set). As a last resort, put it in the
+      web address as `?token=…`, or under the name in `query`. Both
+      places are checked, and the token must equal the receiver secret.
     THE RECEIVER SECRET — WHOSE IT IS, per automation, on every scheme:
     "Gemmein makes it" — minted (`rcv_…`; on svix a Standard Webhooks
     `whsec_…`), shown once / saved to gemmein/.data/secrets.json for you;
     your human gives it to the sender (a sender that lets you SET the
     secret). Or "the sender gave me one" — pasted on the automation's page
     ("Paste the sender's signing secret…") or piped in: `printf '%s'
-    "$SECRET" | npx gemmein change set_signing_secret automation --name <name>` (stdin only — never an
+    "$SECRET" | npx gemmein change set_signing_secret relay --name <name>` (stdin only — never an
     argument; Development only); at least 24 characters, never
     echoed or printed. A pasted value is cleaned (Unicode-normalised, ends
     trimmed) and must be plain ASCII with nothing invisible inside, long and
@@ -4530,19 +4560,19 @@ long.
     answers 401 `bad_signature`; you ask Gemmein to make one on a stripe
     automation: 400 `provider_secret_required` (the stripe format's sender
     always generates the secret); you paste under 24 characters, a repeated
-    pattern, a run or a placeholder: 400 `invalid_input`, ending "paste
-    the full secret from the sender's dashboard, or let Gemmein make one";
-    one key already on the same-named automation in the other environment (in
-    any spelling): 400 `invalid_input`; a stripe value that
-    doesn't start `whsec_` (an API key pasted by mistake), or a svix value
+    pattern, a run or a placeholder: 400 `invalid_input`;
+    one key already on the same-named automation in the other environment: 400 `invalid_input`; a stripe value that
+    doesn't start `whsec_`, or a svix value
     that isn't whsec_ + base64 of 24–64 bytes: 400 `invalid_input`; the
-    project isn't linked to the cloud yet: refused, naming how to link it
-    (nothing is read as an answer to a prompt);
+    project isn't linked to the cloud yet: refused, naming how to link it;
     the CLI reads nothing on stdin: nothing is stored, exit 1; you run it
     with `--live`: refused (the CLI stores it in Development only) — in
     Live your human pastes it on the automation's page. Storing a secret replaces the current one at once and
     is a Logs row (`relay_secret_rotate`, provided: true) — the value is
-    never logged or shown again.
+    never logged or shown again. The old and the new are never both
+    accepted. A call with the wrong one answers 401 `bad_signature` and is
+    not kept. Change it at the sender and here straight after each
+    other. Then ask the sender to resend what was refused, if it can.
 ### Triggers: schedule, data change, credits low, run started, app call
 
   - schedule — a clock (its keys: the file's schema); a weekly digest is ONE automation:
@@ -6015,9 +6045,8 @@ engine path, tier, refusals, Logs row and words): "Show my Gemmein site
 here" / "Stop showing my site here" on the domain's page; `npx gemmein change show_site domain --domain <domain>` / `npx gemmein change hide_site domain --domain <domain>`; and from a
 chat `change {do: "show_site", what: "domain"}` with `show: true` / `show: false` (or
 `change {do: "add", what: "domain"}` with `site: true` when the domain is added). While the app is in Development it acts at once; on a Live app it
-is your human's browser approval, one click (and their authenticator app's
-code when set up), and approving carries it out. It is
-refused, the same way everywhere, for a domain not on this app
+is your human's browser approval, with their authenticator app's code when
+they have set one up, and approving carries it out. It is refused, the same way everywhere, for a domain not on this app
 (`not_found`), not proved yours yet (`not_verified`), or one that only
 sends the app's email (`email_only`). Turning it off: your site stops
 answering at that address; the domain stays verified, and sign-in and
@@ -6202,7 +6231,8 @@ uploads only the files Gemmein doesn't hold yet. Then: `npx gemmein read site_st
 `npx gemmein change rollback site --version <version>`, `npx gemmein promote site
 --version <version>`, `npx gemmein pull --site [--version <n> | --live]
 [--out <file>]` (the zip; never overwrites a file), `npx gemmein change
-share_link site [--change | --on | --off]`.
+share_link site [--change | --on]`, `npx gemmein change revoke_previews
+site` (turns the link off).
 
 ### The answer
 
@@ -6240,12 +6270,13 @@ again restores it.
 ### Putting a version live
 
 **Putting a version live.** Once the app is live, `site_promote` (or
-`npx gemmein promote site --version <version>`) asks your human to approve putting
-one Development version on the Live site — the same files, copied; never
-new ones. They approve it in their browser with one click (and their
-authenticator app's code when set up), and approving it carries it out, once; it answers PUBLISHED for the Live
-site (from a chat, `read {what: "request"}` with wait: true reads the outcome). Before go-live it is refused (`not_live`): there is
-only the Development site.
+`npx gemmein promote site --version <version>`) asks your human to approve
+putting one Development version on the Live site. The files are the same,
+copied, never new ones. They approve it in their browser with one click.
+Approving it carries it out, once. It answers PUBLISHED for the Live site
+(from a chat, `read {what: "request"}` with wait: true reads the outcome).
+Before go-live it is refused (`not_live`). There is only the Development
+site then.
 
 ### Taking the Live site offline
 
@@ -6281,21 +6312,21 @@ download on Logs: `read {what: "site_zip"}` or `npx gemmein pull --site`.
 
 ### History and rebuild
 
-**History and rebuild.** Every publish, rollback, putting live, unpublish and
-rebuild is kept, failed ones too. To investigate a failed publish, call
-`read {what: "site_history"}` (or `npx gemmein read site_history`: both sites unless `--live` or
-`--dev`, `--cursor` for older rows, `--json` for the rows): a
-failure leads with its step, the file and line, the reason and the fix.
-When the Development site looks stuck or half-served, `site_rebuild` (or
-`npx gemmein change rebuild site`) puts the same version up again, every file
-re-checked. To rebuild the Live site, ask: `site_rebuild` with env live (or
-`npx gemmein change rebuild site --live`) asks your human to approve "Rebuild the
-live site (version N, same files)" in the browser with one click (and the
-authenticator app's code when set up); approving it carries it out, once. If Live
-serves another version by then, nothing is rebuilt — ask again.
-Versions older than the newest 50 keep their history row but not their
-files — they can't be rolled back to, put live, rebuilt or downloaded
-(`version_files_removed`); publish again instead.
+**History and rebuild.** Every publish, rollback, putting live, unpublish
+and rebuild is kept, failed ones too. To investigate a failed publish, call
+`read {what: "site_history"}` (or `npx gemmein read site_history`:
+Development's, or Live's with `--live`; `--cursor` for older rows, `--json`
+for the rows). A failure leads with its step, the file and line, the reason and
+the fix. When the Development site looks stuck or half-served,
+`site_rebuild` (or `npx gemmein change rebuild site`) puts the same version
+up again, every file re-checked. To rebuild the Live site, ask:
+`site_rebuild` with env live (or `npx gemmein change rebuild site --live`)
+asks your human to approve "Rebuild the live site (version N, same files)"
+in the browser with one click. Approving it carries it out, once. If Live
+serves another version by then, nothing is rebuilt. Ask again then. Versions
+older than the newest 50 keep their history row but not their files. They
+can't be rolled back to, put live, rebuilt or downloaded
+(`version_files_removed`). Publish again instead.
 
 ### Test before publishing
 
@@ -6439,14 +6470,14 @@ on the Live site.
   end date; anyone with this link can see the preview. Hand it on exactly
   as given — a link that says it looks incomplete lost letters on the way.
 - …a share link went somewhere it shouldn't → `site_share_link` with
-  `change: true` (or `npx gemmein change share_link site`): change it to cut off everyone who has it.
+  `change: true` (or `npx gemmein change share_link site --change`): change it to cut off everyone who has it.
   The old link stops, and every device that opened the preview with it is
   cut off at once. 20 changes a day (`share_link_changes_capped` past that).
 - …the preview should stay private → `site_revoke_previews` (or `npx
-  gemmein change share_link site`, or Turn off on the dashboard's Preview link line): the
+  gemmein change revoke_previews site`, or Turn off on the dashboard's Preview link line): the
   link is off until it is turned on — no link opens the preview, old or
   new, and only your human can, signed in to Gemmein. `site_share_link`
-  answers that it is off; with `on: true` (or `npx gemmein change share_link site`) it is back on with a new link, and anything shared before stays
+  answers that it is off; with `on: true` (or `npx gemmein change share_link site --on`) it is back on with a new link, and anything shared before stays
   dead.
 - …the preview should be offline for now → `site_unpublish`; publishing
   or rolling back puts it up again.
@@ -6776,23 +6807,23 @@ key link takes 0–40 seconds.
 ### Live
 
 **Live.** A Live change is a call with `env: "live"` and exactly one
-action. It is a request: the answer is `{ status: "asked", approveUrl,
-handle, plan }`. Give your human `approveUrl`; the approval page shows the
-plan in Gemmein's own words, and your human approves it in their browser —
-one click, and their authenticator's code too for a change to how the
-business runs when they have set one up. Then `read {what: "request",
-handle, wait: true}` answers the moment it is done, or why not: pending,
-running, unconfirmed (it may already have gone through — never ask again),
-done, failed, refused or expired. Never ask your human to tell you they
-approved. Going live, and each
-later change to Live, is the core's step 7; a site version is `promote {what: "site"}`. Approving it carries it out, once — Gemmein does it the moment your human approves.
+action. It is a request. The answer is `{ status: "asked", approveUrl,
+handle, plan }`. Give your human `approveUrl`. The approval page shows the
+plan in Gemmein's own words. Your human approves it in their browser with
+one click. When they have set up an authenticator app, its code is asked too
+for what can't be taken back, cuts something off or opens something up. Then
+`read {what: "request", handle, wait: true}` answers the moment it is done,
+or why not: pending, running, unconfirmed (it may already have gone through,
+so never ask again), done, failed, refused or expired. Never ask your human
+to tell you they approved. Going live, and each later change to Live, is the
+core's step 7. A site version is `promote {what: "site"}`. Approving it
+carries it out, once. Gemmein does it the moment your human approves.
 
-In your human's words: Development asks nothing. Each Live change is one click from you — when your AI or the CLI asks, that click is on the approval page in your browser. When you have set up your authenticator app, going live, every time you send changes to Live, and every change to how the business runs — products and prices, domains, email, Stripe, keys, automations and AI tools, the Live site, deleting the app — also asks its code. A change to one customer, like editing or publishing a record, giving credits or a reply, stays one click. Gemmein never emails you a code to approve a change.
-Going live is your press and the payment. When you have set up your authenticator app, it also asks its code, before the payment — the same as every send of changes to Live does.
- A request differing
-from the plan by a line is refused whole, and a refusal at carry-out
-changes nothing; your human presses Try again on the approval page once the
-cause is fixed (within its 10 minutes).
+In your human's words: Development asks nothing. Each Live change is one click from you. When your AI or the CLI asks, that click is on the approval page in your browser. When you have set up your authenticator app, its code is also asked for what can't be taken back, cuts something off or opens something up. The code is asked before you delete the app, a collection, a function, an automation, an AI tool or its alias, or a customer. It is asked before you make, replace or stop a key or a secret, an AI provider's key included. It is asked before you rename an AI provider you added yourself. It is asked before you add another domain or email domain after the first, or remove one. It is asked before you disconnect Stripe, delete payments, or connect Stripe again after the first time. It is asked before you change your own Google sign-in after the first time, or go back to Gemmein's. It is asked before you take the site offline, or turn it on or off at a domain you already have. It is asked before you cancel your Gemmein plan or switch a Live app off. It is asked before you let more people into your data. It is asked before you let your app send data to another address. It is asked before you let an AI read Live or ask to reply to your customers. It is asked before you turn the authenticator app off, sign out your other devices or delete your account. Everything else stays one click, going live included. Sending changes to Live is one click too, unless one of its lines does one of these, or might. Gemmein never emails you a code to approve a change.
+Going live is your press and the payment.
+A request differing from the plan by a line is refused whole. A refusal at
+carry-out changes nothing. Your human presses Try again on the approval page
+once the cause is fixed (within its 10 minutes).
 
 ### Reading Live
 
@@ -6808,7 +6839,9 @@ it is refused: connect first. Once approved, the connection reads those
 categories with `env: "live"`; a read changes nothing, and every read is on
 your human's Logs. Start
 with `read {what: "overview", env: "live"}` when your human asks how the
-app is doing. What a Live read returns — customers' emails, records, revenue, support messages — goes to the AI app and its provider, so your human allows it only for an AI app they trust with that data. Customer details (names, addresses, messages, record contents) come
+app is doing. The overview compares people and revenue this month with last
+month. It counts the errors in the last 24 hours and says what is waiting for
+your human. What a Live read returns — customers' emails, records, revenue, support messages — goes to the AI app and its provider, so your human allows it only for an AI app they trust with that data. Customer details (names, addresses, messages, record contents) come
 only while your human has "Customer details for AI assistants" on
 (Settings → Connections; off by default, changed only there): off, reads
 answer counts and masked addresses.
